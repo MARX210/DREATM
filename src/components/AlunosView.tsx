@@ -289,7 +289,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
       {/* Tabela de Alunos com Semáforo de Cores */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table id="tabela-alunos" className="w-full text-left text-xs border-collapse">
+          <table id="tabela-alunos" className="tabela-cartoes w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                 <th className="py-3 px-3">Status do Semáforo</th>

@@ -72,12 +72,12 @@ export const TurmasView: React.FC = () => {
 
       {/* Filtro Escola (se Núcleo) */}
       {ehNucleo && (
-        <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs flex items-center gap-3 text-xs">
+        <div className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 text-xs">
           <label className="font-bold text-slate-700">Filtrar por Escola:</label>
           <select
             value={escolaFiltro}
             onChange={(e) => setEscolaFiltro(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 font-medium text-slate-800"
+            className="w-full sm:w-auto sm:min-w-[280px] max-w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 font-medium text-slate-800"
           >
             <option value="todas">Todas as Escolas</option>
             {escolas.map(e => (

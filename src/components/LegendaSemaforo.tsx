@@ -70,10 +70,10 @@ export const LegendaSemaforo: React.FC<LegendaProps> = ({
               } ${onSelecionarFiltro ? 'cursor-pointer' : 'cursor-default'}`}
               title={config.descricao}
             >
-              <div className="flex items-center justify-between gap-1 w-full mb-1">
-                <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${config.badgeText}`}>
-                  <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span className="truncate">{config.label}</span>
+              <div className="flex items-start justify-between gap-1 w-full min-w-0 mb-1">
+                <span className={`inline-flex items-start gap-1.5 text-xs font-semibold min-w-0 ${config.badgeText}`}>
+                  <Icon className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
+                  <span className="leading-tight break-words">{config.label}</span>
                 </span>
                 {count !== undefined && (
                   <span className="text-[11px] font-bold px-1.5 py-0.2 rounded-full bg-white border border-slate-200 text-slate-700 shadow-2xs">

@@ -154,7 +154,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const out: Record<string, any[]> = {}; MODULES.forEach(m => out[m] = []);
       for (const r of rows) out[r.module].push({ ...r.data, id: r.id });
       const users: any[] = nucleo ? await sql()`SELECT id,nome,email,cargo,papel,escola_id,ativo,created_at,ultimo_acesso FROM app_users ORDER BY nome` : [user];
-      const logs: any[] = nucleo ? await sql()`SELECT id,user_id,user_nome,acao,tabela,registro_id,detalhes,created_at FROM audit_log ORDER BY created_at DESC LIMIT 500` : [];
+      // A trilha de auditoria (LGPD) continua sendo gravada em audit_log, mas não é exibida nem enviada ao navegador.
+      const logs: any[] = [];
       return json(res, 200, {
         user: publicUser(user), profiles: users.map(publicUser), ...out,
         auditLogs: logs.map(l => ({ id: String(l.id), user_id: l.user_id || '', user_nome: l.user_nome || 'Sistema', acao: l.acao, tabela: l.tabela, registro_id: l.registro_id || undefined, detalhes: l.detalhes || undefined, created_at: l.created_at })),

@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* O sistema usa só o tema claro: as classes "dark:" só valeriam com a classe .dark (que não é usada).
+   Sem isso, aparelhos no tema escuro do Windows/celular deixavam selos e cartões com cores escuras e desbotadas. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root { color-scheme: light; }
+
 #__area_impressao_direta__ {
   display: none;
 }
@@ -61,4 +67,48 @@
     padding: 0 !important;
     overflow: visible !important;
   }
+}
+
+
+/* ------------------------------------------------------------------
+   Tabelas em cartões no celular e no tablet (abaixo de 1024 px);
+   a partir de 640 px, dois cartões por linha.
+   Os rótulos (data-label) são preenchidos automaticamente em main.tsx.
+   ------------------------------------------------------------------ */
+@media (max-width: 1023px) {
+  table.tabela-cartoes { min-width: 0 !important; width: 100% !important; border-collapse: separate !important; }
+  table.tabela-cartoes thead { display: none !important; }
+  table.tabela-cartoes, table.tabela-cartoes tbody, table.tabela-cartoes tr { display: block !important; width: 100% !important; }
+  table.tabela-cartoes tbody { padding: 10px; }
+  table.tabela-cartoes tr {
+    border: 1px solid #e2e8f0 !important; border-radius: 12px; margin: 0 0 10px; padding: 6px 12px;
+    background: #fff; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  }
+  table.tabela-cartoes td {
+    display: flex !important; gap: 12px; justify-content: space-between; align-items: flex-start;
+    width: 100% !important; padding: 7px 0 !important; border: 0 !important; border-bottom: 1px dashed #f1f5f9 !important;
+    text-align: right !important; white-space: normal !important; min-width: 0;
+  }
+  table.tabela-cartoes td:last-child { border-bottom: 0 !important; }
+  table.tabela-cartoes td::before {
+    content: attr(data-label); flex: 0 0 30%; text-align: left;
+    font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #64748b; padding-top: 2px;
+  }
+  table.tabela-cartoes td[data-label=""]::before, table.tabela-cartoes td[colspan]::before { display: none; }
+  table.tabela-cartoes td[colspan] { justify-content: center; text-align: center !important; }
+  table.tabela-cartoes td > * { max-width: 70%; min-width: 0; }
+  table.tabela-cartoes td[data-label=""] > *, table.tabela-cartoes td[colspan] > * { max-width: 100%; }
+  table.tabela-cartoes td > div, table.tabela-cartoes td > span { text-align: right; }
+  table.tabela-cartoes td .justify-end, table.tabela-cartoes td .justify-center { justify-content: flex-end; flex-wrap: wrap; }
+  /* conteúdo interno das células: itens lado a lado quebram para a linha de baixo em vez de espremer o texto */
+  table.tabela-cartoes td .flex:not(.inline-flex) { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; }
+  table.tabela-cartoes td .truncate, table.tabela-cartoes td [class*="max-w-"] { max-width: 100%; }
+  /* o contêiner de rolagem horizontal deixa de ser necessário */
+  .overflow-x-auto:has(> table.tabela-cartoes) { overflow-x: visible !important; }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  table.tabela-cartoes tbody { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  table.tabela-cartoes tr { margin: 0; }
+  table.tabela-cartoes tr:has(> td[colspan]) { grid-column: 1 / -1; }
 }

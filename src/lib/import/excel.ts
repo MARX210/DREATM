@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { lerArquivoImportacao } from './lerArquivoImportacao';
 import { Aluno, Escola, Turma, Profissional, SituacaoDoc, SexoTipo } from '../../types';
 
 export interface ColumnMapping {
@@ -35,24 +36,9 @@ export interface ParsedRow {
   valida: boolean;
 }
 
-export function parseExcelFile(file: File): Promise<{ sheetNames: string[]; rows: Record<string, any>[] }> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = new Uint8Array(e.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const json = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet, { defval: '' });
-        resolve({ sheetNames: workbook.SheetNames, rows: json });
-      } catch (err) {
-        reject(err);
-      }
-    };
-    reader.onerror = (err) => reject(err);
-    reader.readAsArrayBuffer(file);
-  });
+/** Lê o arquivo da importação (planilhas, CSV/TXT, HTML e tabelas de Word/LibreOffice). */
+export function parseExcelFile(file: File): Promise<{ sheetNames: string[]; rows: Record<string, any>[]; origem?: string }> {
+  return lerArquivoImportacao(file);
 }
 
 // Normalizadores
@@ -100,7 +86,9 @@ export function normalizarBoolean(val: any, defaultVal = false): boolean {
 export function normalizarData(val: any): string | undefined {
   if (!val) return undefined;
   if (val instanceof Date) {
-    return val.toISOString().split('T')[0];
+    if (isNaN(val.getTime())) return undefined;
+    // arredonda para o dia mais próximo: evita a data "voltar um dia" por causa do fuso horário (UTC-3)
+    return new Date(Math.round(val.getTime() / 864e5) * 864e5).toISOString().split('T')[0];
   }
   const str = String(val).trim();
   // Formato DD/MM/AAAA
@@ -139,33 +127,44 @@ export function normalizarCid(val: any): string {
  * Mapeamento inteligente de colunas a partir dos cabeçalhos encontrados na planilha
  */
 export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
-  const findMatch = (terms: string[]) => {
-    const found = headers.find(h => {
-      const lower = h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      return terms.some(t => lower.includes(t));
-    });
-    return found || '';
+  // compara PALAVRAS INTEIRAS (ex.: "id" não casa dentro de "CID"); termo terminado em "*" aceita prefixo
+  const norm = (h: string) => ' ' + h.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const casa = (h: string, termo: string) => termo.endsWith('*')
+    ? new RegExp(' ' + termo.slice(0, -1)).test(norm(h))
+    : norm(h).includes(' ' + termo + ' ');
+  const usados = new Set<string>();
+  const achar = (termos: string[], excluir: string[] = []) => {
+    for (const termo of termos) { // a ordem dos termos é a prioridade
+      const h = headers.find(x => !usados.has(x) && casa(x, termo) && !excluir.some(e => casa(x, e)));
+      if (h) { usados.add(h); return h; }
+    }
+    return '';
   };
+  const NEG = ['necessita', 'precisa', 'tem', 'contrato', 'possui'];
+
+  // campos mais específicos primeiro, para não "roubarem" colunas uns dos outros
+  const necessita_professor = achar(['necessita prof aee', 'necessita professor aee', 'necessita aee', 'precisa aee', 'precisa professor', 'necessita professor']);
+  const necessita_acompanhante = achar(['necessita acomp', 'necessita acompanhante', 'precisa acompanhante', 'necessita cuidador', 'precisa cuidador']);
+  const contrato_acompanhante = achar(['contrato acompanhante', 'contrato acomp', 'contrato']);
+  const professor_aee = achar(['professor a de aee', 'professor de aee', 'professor aee', 'prof aee', 'docente aee', 'professor'], NEG);
+  const acompanhante = achar(['acompanhante', 'cuidador', 'mediador'], NEG);
+  const data_nascimento = achar(['data de nascimento', 'data nascimento', 'data nasc', 'dt nasc', 'nascimento', 'nasc*', 'd n']);
+  const numero_processo = achar(['n do processo', 'numero do processo', 'processo', 'protocolo']);
+  const cid = achar(['cid', 'cid 10', 'cid10', 'diagnostico']);
+  const nome = achar(['nome do aluno', 'nome do estudante', 'nome aluno', 'nome completo', 'aluno', 'estudante', 'nome'], ['escola', 'mae', 'pai', 'responsavel', 'professor', 'acompanhante', 'cuidador', 'turma']);
+  const codigo = achar(['codigo do aluno', 'codigo aluno', 'codigo', 'cod', 'matricula', 'id'], ['escola', 'turma', 'inep']);
+  const escola_nome = achar(['escola', 'unidade escolar', 'unidade', 'colegio']);
+  const idade = achar(['idade', 'anos']);
+  const sexo = achar(['sexo', 'genero']);
+  const turma = achar(['turma', 'classe', 'sala']);
+  const ciclo = achar(['ciclo']);
+  const serie = achar(['serie', 'ano escolar', 'ano serie', 'etapa']);
+  const situacao_doc = achar(['situacao documental', 'situacao', 'documental', 'laudo', 'condicao'], ['contrato']);
+  const observacoes = achar(['observac*', 'obs', 'detalhes']);
 
   return {
-    codigo: findMatch(['codigo', 'cod', 'matricula', 'id']),
-    nome: findMatch(['nome', 'aluno', 'estudante']),
-    escola_nome: findMatch(['escola', 'unidade', 'colegio']),
-    data_nascimento: findMatch(['nascimento', 'data nasc', 'dt nasc', 'd.n']),
-    idade: findMatch(['idade', 'anos']),
-    sexo: findMatch(['sexo', 'genero']),
-    turma: findMatch(['turma', 'classe']),
-    ciclo: findMatch(['ciclo']),
-    serie: findMatch(['serie', 'ano escolar']),
-    situacao_doc: findMatch(['situacao', 'laudo', 'documental', 'condicao']),
-    cid: findMatch(['cid', 'diagnostico']),
-    numero_processo: findMatch(['processo', 'n processo', 'protocolo']),
-    contrato_acompanhante: findMatch(['contrato', 'contrato acompanhante']),
-    necessita_professor: findMatch(['precisa aee', 'necessita aee', 'precisa professor']),
-    necessita_acompanhante: findMatch(['precisa acompanhante', 'necessita acompanhante', 'cuidador']),
-    professor_aee: findMatch(['professor aee', 'prof aee', 'docente aee']),
-    acompanhante: findMatch(['acompanhante', 'cuidador', 'mediador']),
-    observacoes: findMatch(['observac', 'obs', 'detalhes']),
+    codigo, nome, escola_nome, data_nascimento, idade, sexo, turma, ciclo, serie, situacao_doc, cid,
+    numero_processo, contrato_acompanhante, necessita_professor, necessita_acompanhante, professor_aee, acompanhante, observacoes,
   };
 }
 
@@ -322,7 +321,7 @@ export function baixarPlanilhaModelo() {
   const ws = XLSX.utils.json_to_sheet(dadosExemplo);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Alunos_AEE');
-  XLSX.writeFile(wb, 'Modelo_Importacao_SEDUC_Altamira.xlsx');
+  XLSX.writeFile(wb, 'Modelo_Importacao_AEE_Conecta.xlsx');
 }
 
 /**

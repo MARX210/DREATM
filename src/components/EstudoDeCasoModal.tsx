@@ -313,16 +313,16 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
       <div className="relative w-full max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[92vh] flex flex-col print:max-h-none print:shadow-none print:border-none print:w-full print:rounded-none">
         
         {/* Cabeçalho Oficial do Documento - Padrão DEEI / SEDUC-PA */}
-        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 print:bg-white print:text-black print:border-b-2 print:border-black print:p-2 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 print:hidden">
+        <div className="bg-slate-900 text-white p-3 sm:p-5 flex items-start sm:items-center justify-between gap-3 border-b border-slate-800 print:bg-white print:text-black print:border-b-2 print:border-black print:p-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="hidden sm:flex w-10 h-10 shrink-0 rounded-xl bg-amber-500/20 border border-amber-500/30 items-center justify-center text-amber-400 print:hidden">
               <FileSpreadsheet className="w-6 h-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-400 print:text-slate-700">
                 Governo do Estado do Pará • SEDUC • DEEI
               </div>
-              <h2 className="text-base sm:text-lg font-black tracking-tight text-white print:text-black">
+              <h2 className="text-sm sm:text-lg font-black tracking-tight leading-snug text-white print:text-black">
                 Estudo de Caso — Avaliação e Encaminhamento
               </h2>
               <div className="text-xs text-slate-400 print:text-slate-600">
@@ -331,49 +331,24 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
             </div>
           </div>
 
-          <div className="flex items-center gap-2 print:hidden">
-            {/* Alternador de Visualização Prévia / Edição */}
-            <button
-              type="button"
-              onClick={() => setModoPrevia(!modoPrevia)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all border ${
-                modoPrevia
-                  ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
-                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
-              }`}
-              title={modoPrevia ? "Voltar ao Formulário de Edição" : "Ver documento final formatado para impressão"}
-            >
-              {modoPrevia ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5 text-amber-400" />}
-              <span>{modoPrevia ? 'Editar Formulário' : 'Visualizar Documento'}</span>
-            </button>
-
-            {/* Botão de Impressão Direta Oficial */}
+          <div className="flex items-center gap-2 print:hidden shrink-0">
+            {/* Abre a tela unificada: Imprimir, Baixar como… (PDF/Word/HTML) e Nova aba */}
             <button
               type="button"
               onClick={handleImprimir}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition-colors"
-              title="Imprimir documento oficial em formato papel timbrado (SEDUC-PA)"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition-colors"
+              title="Visualizar, imprimir ou baixar o documento (PDF, Word ou HTML)"
             >
               <Printer className="w-4 h-4" />
-              <span>Imprimir Modelo Oficial</span>
-            </button>
-
-            {/* Abrir em Nova Aba */}
-            <button
-              type="button"
-              onClick={handleAbrirAbaImpressao}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
-              title="Abrir em nova aba para salvar como PDF ou imprimir em tela cheia"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Nova Aba</span>
+              <span className="hidden sm:inline">Visualizar / Baixar</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-              title="Fechar Janela"
+              className="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+              title="Fechar"
+              aria-label="Fechar"
             >
               <X className="w-5 h-5" />
             </button>
@@ -426,7 +401,18 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         ) : (
           <>
             {/* Barra de Navegação das 10 Seções Oficiais */}
-            <div className="bg-slate-100 border-b border-slate-200 px-2 py-1.5 overflow-x-auto flex gap-1 print:hidden shrink-0">
+            <div className="sm:hidden bg-slate-100 border-b border-slate-200 px-3 py-2 print:hidden shrink-0">
+              <label className="sr-only" htmlFor="secao-mobile">Seção</label>
+              <select
+                id="secao-mobile"
+                value={secaoAtiva}
+                onChange={(e) => setSecaoAtiva(e.target.value as SecaoAtiva)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-800"
+              >
+                {secoesMenu.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            </div>
+            <div className="hidden sm:flex flex-wrap bg-slate-100 border-b border-slate-200 px-2 py-1.5 gap-1 print:hidden shrink-0">
               {secoesMenu.map((m) => {
                 const Icone = m.icone;
                 const ativo = secaoAtiva === m.id;
@@ -1556,8 +1542,8 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         )}
 
         {/* Rodapé de Ações do Modal */}
-        <div className="bg-slate-50 border-t border-slate-200 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 print:hidden shrink-0">
-          <div className="flex items-center gap-2 text-xs">
+        <div className="bg-slate-50 border-t border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 print:hidden shrink-0">
+          <div className="hidden sm:flex items-center gap-2 text-xs">
             <span className={`px-2.5 py-1 rounded-full font-bold uppercase text-[10px] ${
               formData.status === 'concluido'
                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
@@ -1568,20 +1554,20 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
             <span className="text-slate-500">Modelo Oficial DEEI / SEDUC-PA</span>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+          <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto sm:justify-end sm:flex-wrap">
             <button
               type="button"
               onClick={handleImprimir}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 transition-colors"
               title="Imprimir documento em papel timbrado oficial"
             >
               <Printer className="w-3.5 h-3.5 text-sky-700" />
-              <span>Imprimir</span>
+              <span>Imprimir / Baixar</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors"
+              className="hidden sm:inline-block px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors"
             >
               Fechar
             </button>
@@ -1589,7 +1575,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
               type="button"
               disabled={salvando}
               onClick={() => handleSalvar('rascunho')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 sm:py-2 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors"
             >
               <Save className="w-3.5 h-3.5 text-slate-500" />
               <span>Salvar Rascunho</span>
@@ -1598,7 +1584,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
               type="button"
               disabled={salvando}
               onClick={() => handleSalvar('concluido')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 sm:py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Concluir Estudo de Caso</span>

@@ -113,8 +113,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'usuarios' as TelaAtiva,
-      label: 'Usuários & Auditoria',
-      descricao: 'Controle de Acessos e LGPD',
+      label: 'Usuários',
+      descricao: 'Controle de acessos',
       icone: UserCheck,
       visivel: ehNucleo,
       apenasNucleo: true,
@@ -138,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside
         id="sidebar-navegacao"
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-slate-100 flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] lg:w-64 shrink-0 bg-slate-900 text-slate-100 flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:inset-auto ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -149,7 +149,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button 
             type="button" 
             onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-white lg:hidden"
+            className="p-2 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 lg:hidden"
+            aria-label="Fechar menu"
           >
             <X className="w-5 h-5" />
           </button>
@@ -186,7 +187,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 id={`nav-item-${item.id}`}
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all ${
+                className={`w-full flex items-center justify-between px-3 py-3 lg:py-2.5 rounded-lg text-left transition-all ${
                   isAtivo
                     ? 'bg-sky-600 text-white font-bold shadow-xs'
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white font-medium'
@@ -195,7 +196,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex items-center gap-3 min-w-0">
                   <Icon className={`w-4 h-4 flex-shrink-0 ${isAtivo ? 'text-white' : 'text-slate-400'}`} />
                   <div className="min-w-0 truncate">
-                    <div className="text-xs truncate">{item.label}</div>
+                    <div className="text-sm lg:text-xs truncate">{item.label}</div>
                   </div>
                 </div>
 

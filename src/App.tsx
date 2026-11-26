@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AppStoreProvider, useAppStore } from './lib/store';
-import { CabecalhoInstitucional } from './components/CabecalhoInstitucional';
+import { LogoAEEConecta } from './components/LogoAEEConecta';
 import { UserSwitcher } from './components/UserSwitcher';
 import { LoginView } from './components/LoginView';
 import { Sidebar, TelaAtiva } from './components/Sidebar';
@@ -62,82 +62,86 @@ function AppContent() {
     setTelaAtiva('oficios');
   };
 
-  return (
-    <div className="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-900 antialiased selection:bg-sky-100 selection:text-sky-900">
-      {/* 1. Cabeçalho com a marca AEE Conecta */}
-      <CabecalhoInstitucional subtitulo="Sistema Integrado de Acompanhamento do AEE" />
+  const nomeModulo: Record<TelaAtiva, string> = {
+    dashboard: 'Dashboard',
+    alunos: 'Alunos & AEE',
+    documentos_coees: 'Estudo de Caso & PEI',
+    escolas: ehNucleo ? 'Escolas da Regional' : 'Minha Escola',
+    turmas: 'Turmas',
+    pendencias: 'Demandas & Pendências',
+    oficios: 'Ofícios',
+    importar: 'Importar Planilha',
+    usuarios: 'Usuários',
+  } as Record<TelaAtiva, string>;
 
-      {/* 2. Topbar de Navegação / Ações com Simulador RLS */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-2xs">
-        <div className="flex items-center gap-3">
+  return (
+    <div className="min-h-screen bg-slate-100 flex font-sans text-slate-900 antialiased selection:bg-sky-100 selection:text-sky-900">
+      {/* Menu lateral: fixo no computador, gaveta no celular/tablet */}
+      <Sidebar
+        telaAtiva={telaEfetiva}
+        onNavegar={(tela) => { setTelaAtiva(tela); window.scrollTo({ top: 0 }); }}
+        isOpen={sidebarMobileOpen}
+        onClose={() => setSidebarMobileOpen(false)}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col">
+      {/* Barra superior */}
+      <header className="bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-2xs">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setSidebarMobileOpen(true)}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 lg:hidden"
-            aria-label="Abrir menu lateral"
+            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 lg:hidden shrink-0"
+            aria-label="Abrir menu"
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-bold text-slate-900 uppercase tracking-wider hidden sm:inline">
-              Módulo:
-            </span>
-            <span className="px-2.5 py-1 rounded-md bg-slate-100 font-bold text-slate-700 capitalize">
-              {telaEfetiva === 'dashboard' && 'Dashboard'}
-              {telaEfetiva === 'alunos' && 'Alunos & AEE'}
-              {telaEfetiva === 'documentos_coees' && 'Estudo de Caso & PEI (DEEI)'}
-              {telaEfetiva === 'escolas' && (ehNucleo ? 'Escolas da Regional' : 'Minha Escola')}
-              {telaEfetiva === 'turmas' && 'Turmas e Turnos'}
-              {telaEfetiva === 'pendencias' && 'Demandas & Pendências'}
-              {telaEfetiva === 'oficios' && 'Ofícios à SEDUC'}
-              {telaEfetiva === 'importar' && 'Importar Planilha'}
-              {telaEfetiva === 'usuarios' && 'Usuários & Auditoria'}
-            </span>
+          <div className="lg:hidden shrink-0">
+            <LogoAEEConecta tamanho="sm" mostrarEmpresa={false} />
+          </div>
 
-            <span className={`hidden md:inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+          <div className="hidden lg:flex items-center gap-2 text-xs min-w-0">
+            <span className="text-base font-black text-slate-900 truncate">{nomeModulo[telaEfetiva]}</span>
+            <span className={`hidden xl:inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
               ehNucleo ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
             }`}>
               {ehNucleo ? <Shield className="w-3 h-3" /> : <School className="w-3 h-3" />}
-              {ehNucleo ? 'Acesso Regional DRE' : `Escola: ${minhaEscola?.nome || 'Vinculada'}`}
+              {ehNucleo ? 'Acesso regional' : `Escola: ${minhaEscola?.nome || 'vinculada'}`}
             </span>
           </div>
         </div>
 
-        {/* Controles de Usuário e Logout */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <UserSwitcher />
-          
           <button
             id="btn-topo-logout"
             type="button"
             onClick={logout}
-            className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:text-red-700 hover:bg-red-50 hover:border-red-200 transition-colors"
-            title="Sair da Conta (Ir para Tela de Login)"
-            aria-label="Sair da Conta"
+            className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:text-red-700 hover:bg-red-50 hover:border-red-200 transition-colors shrink-0"
+            title="Sair"
+            aria-label="Sair da conta"
           >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
+      </header>
+
+      {/* Nome da tela no celular/tablet */}
+      <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-2 text-sm font-black text-slate-900 truncate">
+        {nomeModulo[telaEfetiva]}
       </div>
 
       {syncErro && (
         <div role="alert" className="bg-red-50 border-b border-red-200 text-red-800 text-xs px-4 py-2 flex items-center justify-between gap-3">
           <span><strong>Atenção:</strong> {syncErro} Suas últimas alterações podem não ter sido salvas no banco de dados.</span>
-          <button type="button" onClick={limparSyncErro} className="font-bold underline">Fechar</button>
+          <button type="button" onClick={limparSyncErro} className="font-bold underline shrink-0">Fechar</button>
         </div>
       )}
 
-      {/* 3. Corpo Principal com Sidebar e Área de Conteúdo */}
-      <div className="flex-1 flex max-w-[1600px] w-full mx-auto">
-        <Sidebar
-          telaAtiva={telaEfetiva}
-          onNavegar={(tela) => setTelaAtiva(tela)}
-          isOpen={sidebarMobileOpen}
-          onClose={() => setSidebarMobileOpen(false)}
-        />
-
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
+      {/* Conteúdo */}
+      <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8">
+        <div className="max-w-[1600px] mx-auto w-full">
           {telaEfetiva === 'dashboard' && (
             <DashboardView
               onNavegarAlunosComFiltro={handleNavegarAlunosComFiltro}
@@ -180,12 +184,12 @@ function AppContent() {
           {telaEfetiva === 'importar' && <ImportarView />}
 
           {telaEfetiva === 'usuarios' && <UsuariosView />}
-        </main>
-      </div>
+        </div>
+      </main>
 
-      {/* 4. Rodapé Institucional */}
+      {/* Rodapé */}
       <footer className="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 text-center text-xs text-slate-500">
-        <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="max-w-[1600px] mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
           <div>
             <strong>AEE Conecta</strong> · Gestão do Atendimento Educacional Especializado · © {new Date().getFullYear()} MV_NEXUS
           </div>
@@ -194,6 +198,7 @@ function AppContent() {
           </div>
         </div>
       </footer>
+      </div>
 
       {/* 5. Modal Global de Impressão e Pré-Visualização Oficial */}
       <ModalImpressaoDocumento />

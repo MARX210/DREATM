@@ -53,6 +53,30 @@ interface DashboardProps {
 
 type AbaGrafico = 'todos' | 'semaforo' | 'diagnosticos' | 'municipios' | 'profissionais' | 'documentos' | 'ciclos';
 
+
+/** Rótulo do eixo X com quebra de linha (até 3 linhas), ajustado à largura disponível para cada barra. */
+const TickQuebrado: React.FC<any> = ({ x, y, payload, width, visibleTicksCount }) => {
+  const espaco = (width || 300) / Math.max(1, visibleTicksCount || 1);
+  const maxChars = Math.max(5, Math.floor(espaco / 6));
+  const palavras = String(payload?.value ?? '').split(/\s+/).filter(Boolean);
+  const linhas: string[] = [];
+  let atual = '';
+  for (const w of palavras) {
+    if ((atual + ' ' + w).trim().length <= maxChars) atual = (atual + ' ' + w).trim();
+    else { if (atual) linhas.push(atual); atual = w; }
+  }
+  if (atual) linhas.push(atual);
+  const visiveis = linhas.slice(0, 3);
+  if (linhas.length > 3) visiveis[2] = visiveis[2].slice(0, Math.max(1, maxChars - 1)) + '…';
+  return (
+    <g transform={`translate(${x},${y + 4})`}>
+      <text textAnchor="middle" fill="#475569" fontSize={10}>
+        {visiveis.map((l, i) => <tspan key={i} x={0} dy={i === 0 ? 8 : 11}>{l.length > maxChars + 2 ? l.slice(0, maxChars) + '…' : l}</tspan>)}
+      </text>
+    </g>
+  );
+};
+
 export const DashboardView: React.FC<DashboardProps> = ({ 
   onNavegarAlunosComFiltro,
   onNavegarEscola
@@ -608,8 +632,8 @@ export const DashboardView: React.FC<DashboardProps> = ({
       </div>
 
       {/* SELETOR DE ABAS DE GRÁFICOS */}
-      <div className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs overflow-x-auto">
-        <div className="flex items-center gap-1.5 min-w-max">
+      <div className="bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setAbaGrafico('todos')}
@@ -778,15 +802,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dadosGraficoSemaforo} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
+                  <BarChart data={dadosGraficoSemaforo} margin={{ top: 10, right: 10, left: -20, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                    <XAxis 
-                      dataKey="name" 
-                      tick={{ fontSize: 10, fill: '#64748b' }} 
-                      interval={0}
-                      angle={-15}
-                      textAnchor="end"
-                    />
+                    <XAxis dataKey="name" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                     <Tooltip formatter={(val: any) => [`${val} estudantes`, 'Total']} />
                     <Bar dataKey="value" radius={[6, 6, 0, 0]}>
@@ -829,15 +847,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
             {/* Gráfico de Barras Horizontais / Verticais */}
             <div className="lg:col-span-8 h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dadosGraficoDiagnosticos} margin={{ top: 10, right: 15, left: -20, bottom: 40 }}>
+                <BarChart data={dadosGraficoDiagnosticos} margin={{ top: 10, right: 15, left: -20, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis 
-                    dataKey="nome" 
-                    tick={{ fontSize: 9, fill: '#475569' }} 
-                    interval={0}
-                    angle={-25}
-                    textAnchor="end"
-                  />
+                  <XAxis dataKey="nome" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                   <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                   <Tooltip 
                     formatter={(val: any, name: any) => [
@@ -845,7 +857,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                       name === 'atendidoOk' ? 'Atendimento Regular (OK)' : name === 'pendente' ? 'Com Pendência' : 'Total'
                     ]}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
+                  <Legend verticalAlign="top" wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
                   <Bar dataKey="atendidoOk" name="Atendimento OK" stackId="a" fill="#10b981" />
                   <Bar dataKey="pendente" name="Com Pendência" stackId="a" fill="#ef4444" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -896,17 +908,12 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
           <div className="h-72 w-full mb-4">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={estatisticasMunicipios} margin={{ top: 10, right: 15, left: -20, bottom: 25 }}>
+              <BarChart data={estatisticasMunicipios} margin={{ top: 10, right: 15, left: -20, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis 
-                  dataKey="municipio" 
-                  tick={{ fontSize: 10, fill: '#334155' }} 
-                  interval={0}
-                  angle={-10}
-                />
+                <XAxis dataKey="municipio" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                 <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                 <Tooltip />
-                <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '5px' }} />
+                <Legend verticalAlign="top" wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
                 <Bar dataKey="totalAlunos" name="Total Alunos" fill="#38bdf8" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="atendimentoOk" name="Atendidos (OK)" fill="#10b981" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="pendencias" name="Com Déficit" fill="#f43f5e" radius={[4, 4, 0, 0]} />
@@ -1151,9 +1158,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dadosGraficoCiclosTurnos.ciclosData} margin={{ top: 10, right: 10, left: -25, bottom: 25 }}>
+                  <BarChart data={dadosGraficoCiclosTurnos.ciclosData} margin={{ top: 10, right: 10, left: -25, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                    <XAxis dataKey="etapa" tick={{ fontSize: 9, fill: '#334155' }} interval={0} angle={-10} />
+                    <XAxis dataKey="etapa" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                     <Tooltip />
                     <Bar dataKey="total" name="Total Alunos" fill="#0d9488" radius={[4, 4, 0, 0]} />
@@ -1210,9 +1217,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dadosGraficoCiclosTurnos.faixasData} margin={{ top: 10, right: 10, left: -25, bottom: 20 }}>
+                  <BarChart data={dadosGraficoCiclosTurnos.faixasData} margin={{ top: 10, right: 10, left: -25, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                    <XAxis dataKey="faixa" tick={{ fontSize: 9, fill: '#334155' }} interval={0} angle={-15} />
+                    <XAxis dataKey="faixa" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                     <Tooltip />
                     <Bar dataKey="total" name="Alunos" fill="#9333ea" radius={[4, 4, 0, 0]} />
@@ -1245,7 +1252,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
           <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="tabela-cartoes w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-2.5 px-3">Escola</th>

@@ -1,5 +1,5 @@
 /**
- * Utilitário Unificado de Impressão de Documentos Oficiais SEDUC-PA / DEEI
+ * Utilitário unificado de impressão e visualização de documentos (AEE Conecta)
  * Garante que ao clicar em "Imprimir", o documento abra imediatamente tanto
  * via nova janela de impressão quanto via modal de alta fidelidade na tela.
  */
@@ -94,22 +94,26 @@ export function abrirEmNovaJanelaEImprimir(htmlConteudo: string, titulo: string 
 }
 
 /**
- * Função principal chamada por TODOS os botões de imprimir do sistema:
- * 1. Dispara o evento para abrir o modal oficial de alta fidelidade na tela (0ms)
- * 2. Tenta abrir a caixa nativa de impressão/nova aba diretamente
+ * Função chamada por TODOS os botões de imprimir/baixar do sistema.
+ * Abre só a tela de visualização (com Imprimir, Baixar como… e Nova aba) — nenhuma janela extra.
  */
-export function imprimirHtml(htmlConteudo: string, titulo: string = 'Documento Oficial DEEI - SEDUC-PA') {
-  // 1. Abre imediatamente o visualizador modal na interface (o usuário NUNCA fica com tela parada)
+export function imprimirHtml(htmlConteudo: string, titulo: string = 'Documento') {
   window.dispatchEvent(
     new CustomEvent<DocumentoImpressaoEvent>('seduc-abrir-impressao', {
       detail: { html: htmlConteudo, titulo },
     })
   );
-
-  // 2. Tenta abrir a janela com o assistente nativo de impressão
-  abrirEmNovaJanelaEImprimir(htmlConteudo, titulo);
 }
 
-export function abrirEmNovaAbaParaImpressao(htmlConteudo: string, titulo: string = 'Documento Oficial DEEI - SEDUC-PA') {
-  abrirEmNovaJanelaEImprimir(htmlConteudo, titulo);
+/** Abre o documento numa nova aba do navegador, sem disparar a impressão (a aba tem o próprio botão de imprimir). */
+export function abrirEmNovaAbaParaImpressao(htmlConteudo: string, _titulo: string = 'Documento') {
+  try {
+    const url = URL.createObjectURL(new Blob([htmlConteudo], { type: 'text/html;charset=utf-8' }));
+    const aba = window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (aba) return true;
+  } catch {}
+  // bloqueador de pop-up: usa a tela de visualização
+  imprimirHtml(htmlConteudo, _titulo);
+  return false;
 }

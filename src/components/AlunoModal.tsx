@@ -269,7 +269,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
 
         {/* Abas de Navegação */}
         {aluno && (
-          <div className="flex border-b border-slate-200 bg-white px-5 gap-4 overflow-x-auto text-xs font-semibold">
+          <div className="grid grid-cols-2 sm:flex border-b border-slate-200 bg-white px-3 sm:px-5 gap-x-3 sm:gap-4 text-xs font-semibold">
             <button
               type="button"
               id="tab-dados"

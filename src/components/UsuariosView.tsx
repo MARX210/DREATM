@@ -29,16 +29,14 @@ import {
 
 export const UsuariosView: React.FC = () => {
   const { 
-    usuarios, 
-    auditoriaLogs, 
-    todasEscolas, 
+    usuarios,
+    todasEscolas,
     currentUser, 
     salvarUsuario, 
     alternarStatusUsuario, 
     excluirUsuario
   } = useAppStore();
 
-  const [aba, setAba] = useState<'usuarios' | 'auditoria'>('usuarios');
   const [busca, setBusca] = useState('');
   const [modalAberto, setModalAberto] = useState(false);
   const [usuarioEmEdicao, setUsuarioEmEdicao] = useState<Profile | null>(null);
@@ -217,17 +215,6 @@ export const UsuariosView: React.FC = () => {
     return true;
   });
 
-  const logsFiltrados = auditoriaLogs.filter((l: AuditLogItem) => {
-    if (busca.trim()) {
-      const termo = busca.toLowerCase();
-      const nome = (l.usuario_nome || l.user_nome || '').toLowerCase();
-      const acao = (l.acao || '').toLowerCase();
-      const ent = (l.entidade || l.tabela || '').toLowerCase();
-      return nome.includes(termo) || acao.includes(termo) || ent.includes(termo);
-    }
-    return true;
-  });
-
   return (
     <div id="usuarios-view" className="space-y-6 pb-12">
       {/* Topo institucional */}
@@ -235,7 +222,7 @@ export const UsuariosView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Gestão de Usuários, Perfis e Acesso RLS
+              Gestão de Usuários e Acessos
             </h1>
             <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">
               Núcleo DRE Altamira
@@ -246,7 +233,7 @@ export const UsuariosView: React.FC = () => {
           </p>
         </div>
 
-        {aba === 'usuarios' && (
+        {(
           <button
             id="btn-novo-usuario"
             type="button"
@@ -283,33 +270,6 @@ export const UsuariosView: React.FC = () => {
         </div>
       )}
 
-      {/* Abas */}
-      <div className="flex border-b border-slate-200 bg-white px-4 rounded-xl shadow-xs gap-4 text-xs font-bold">
-        <button
-          id="tab-usuarios"
-          type="button"
-          onClick={() => setAba('usuarios')}
-          className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 ${
-            aba === 'usuarios' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <UserCheck className="w-4 h-4" />
-          Usuários e Perfis ({usuarios.length})
-        </button>
-
-        <button
-          id="tab-auditoria"
-          type="button"
-          onClick={() => setAba('auditoria')}
-          className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 ${
-            aba === 'auditoria' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <ShieldAlert className="w-4 h-4 text-purple-600" />
-          Trilha de Auditoria LGPD ({auditoriaLogs.length})
-        </button>
-      </div>
-
       {/* Barra de Busca e Filtros */}
       <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80 text-xs">
@@ -325,12 +285,12 @@ export const UsuariosView: React.FC = () => {
         </div>
 
         <div className="text-[11px] text-slate-500 self-start sm:self-center">
-          Mostrando <strong>{aba === 'usuarios' ? usuariosFiltrados.length : logsFiltrados.length}</strong> registro(s)
+          Mostrando <strong>{usuariosFiltrados.length}</strong> de {usuarios.length} usuário(s)
         </div>
       </div>
 
-      {/* ABA 1: USUÁRIOS E PERFIS */}
-      {aba === 'usuarios' && (
+      {/* USUÁRIOS E PERFIS */}
+      {(
         <div className="space-y-4">
           {/* Visualização em Cards para Mobile */}
           <div className="grid grid-cols-1 md:hidden gap-3">
@@ -375,7 +335,7 @@ export const UsuariosView: React.FC = () => {
                     <p className="text-xs text-slate-600 font-medium mt-1">{u.cargo || 'Servidor SEDUC'}</p>
 
                     <div className="mt-2 text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                      <span className="font-semibold text-slate-700">Escopo RLS: </span>
+                      <span className="font-semibold text-slate-700">Acesso: </span>
                       {ehNucleo ? 'DRE Altamira (Todos os 8 Municípios)' : (escolaU ? `${escolaU.nome} (${escolaU.municipio})` : 'Sem escola')}
                     </div>
                   </div>
@@ -437,7 +397,7 @@ export const UsuariosView: React.FC = () => {
                   <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                     <th className="py-3.5 px-4">Nome & Identificação</th>
                     <th className="py-3.5 px-4">Papel & Cargo</th>
-                    <th className="py-3.5 px-4">Escola Vinculada (RLS)</th>
+                    <th className="py-3.5 px-4">Escola vinculada</th>
                     <th className="py-3.5 px-4 text-center">Status</th>
                     <th className="py-3.5 px-4 text-right">Ações de Gestão</th>
                   </tr>
@@ -569,63 +529,6 @@ export const UsuariosView: React.FC = () => {
         </div>
       )}
 
-      {/* ABA 2: AUDITORIA LGPD */}
-      {aba === 'auditoria' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-800 flex items-center gap-1.5">
-              <ShieldAlert className="w-4 h-4 text-purple-600" />
-              Logs de Operações e Trilha de Conformidade LGPD (Art. 11 - Dados Sensíveis de Saúde)
-            </span>
-            <span className="text-slate-500">Últimos registros gravados</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
-                  <th className="py-3 px-4">Data / Hora</th>
-                  <th className="py-3 px-4">Usuário Responsável</th>
-                  <th className="py-3 px-4">Ação Realizada</th>
-                  <th className="py-3 px-4">Módulo / Tabela</th>
-                  <th className="py-3 px-4">Detalhes Técnicos</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {logsFiltrados.slice(0, 100).map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-4 text-slate-500 font-mono text-[11px] whitespace-nowrap">
-                      {new Date(log.created_at).toLocaleString('pt-BR')}
-                    </td>
-                    <td className="py-3 px-4 font-bold text-slate-800">
-                      {log.usuario_nome || log.user_nome || 'Sistema'}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        log.acao.includes('EXCLUSAO') || log.acao.includes('DESATIVACAO')
-                          ? 'bg-red-100 text-red-800'
-                          : log.acao.includes('CRIACAO') || log.acao.includes('ATIVACAO')
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : log.acao.includes('LOGIN')
-                          ? 'bg-sky-100 text-sky-800'
-                          : 'bg-slate-100 text-slate-700'
-                      }`}>
-                        {log.acao}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">
-                      {log.entidade || log.tabela || 'sistema'}
-                    </td>
-                    <td className="py-3 px-4 text-slate-500 font-mono text-[10px] max-w-xs truncate">
-                      {log.detalhes ? JSON.stringify(log.detalhes) : '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       {/* Modal In-App de Confirmação (Substitui confirm do browser que trava no iframe) */}
       {confirmModal && (

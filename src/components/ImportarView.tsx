@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import * as XLSX from 'xlsx';
+import { ACCEPT_IMPORTACAO, DESCRICAO_IMPORTACAO } from '../lib/import/lerArquivoImportacao';
 
 export const ImportarView: React.FC = () => {
   const { escolas, turmas, importarAlunosEmLote } = useAppStore();
@@ -54,6 +55,8 @@ export const ImportarView: React.FC = () => {
 
   const [linhasValidadas, setLinhasValidadas] = useState<ParsedRow[]>([]);
   const [importando, setImportando] = useState(false);
+  const [origemLeitura, setOrigemLeitura] = useState('');
+  const [arrastando, setArrastando] = useState(false);
   const [importadoSucesso, setImportadoSucesso] = useState(false);
   const [totalImportados, setTotalImportados] = useState(0);
 
@@ -61,11 +64,12 @@ export const ImportarView: React.FC = () => {
   const handleFileChange = async (file: File) => {
     try {
       setArquivo(file);
-      const { rows } = await parseExcelFile(file);
+      const { rows, origem } = await parseExcelFile(file);
       if (rows.length === 0) {
-        alert('A planilha selecionada está vazia.');
+        alert('Nenhum aluno encontrado no arquivo. Confira se a lista tem uma linha de títulos (ex.: "Nome do Aluno") e os alunos logo abaixo.');
         return;
       }
+      setOrigemLeitura(origem || '');
       const headers = Object.keys(rows[0] || {});
       setCabecalhos(headers);
       setLinhasBrutas(rows);
@@ -187,15 +191,23 @@ export const ImportarView: React.FC = () => {
 
       {/* PASSO 1: UPLOAD DO ARQUIVO */}
       {passo === 1 && (
-        <div className="bg-white rounded-xl border border-slate-200 p-8 shadow-xs text-center space-y-4">
+        <div
+          className={`bg-white rounded-xl border-2 p-8 shadow-xs text-center space-y-4 transition-colors ${arrastando ? 'border-dashed border-sky-500 bg-sky-50' : 'border-slate-200'}`}
+          onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
+          onDragLeave={() => setArrastando(false)}
+          onDrop={(e) => { e.preventDefault(); setArrastando(false); const f = e.dataTransfer.files?.[0]; if (f) handleFileChange(f); }}
+        >
           <div className="w-16 h-16 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center mx-auto">
             <UploadCloud className="w-8 h-8" />
           </div>
 
           <div>
-            <h2 className="text-base font-bold text-slate-900">Selecione ou Arraste sua Planilha</h2>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Formatos aceitos: Microsoft Excel (.xlsx, .xls) ou Valores Separados por Vírgula (.csv).
+            <h2 className="text-base font-bold text-slate-900">Selecione ou Arraste o Arquivo com a Lista de Alunos</h2>
+            <p className="text-xs text-slate-500 mt-1 max-w-lg mx-auto">
+              Formatos aceitos: {DESCRICAO_IMPORTACAO}.
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1 max-w-lg mx-auto">
+              Em documentos, a lista precisa estar dentro de uma tabela. A linha de títulos é encontrada automaticamente, mesmo com título ou logo acima.
             </p>
           </div>
 
@@ -204,8 +216,8 @@ export const ImportarView: React.FC = () => {
             Localizar Arquivo no Computador
             <input
               type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={(e) => e.target.files?.[0] && handleFileChange(e.target.files[0])}
+              accept={ACCEPT_IMPORTACAO}
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) handleFileChange(f); }}
               className="hidden"
             />
           </label>
@@ -226,7 +238,7 @@ export const ImportarView: React.FC = () => {
             <div>
               <h2 className="text-base font-bold text-slate-900">Mapeamento de Colunas</h2>
               <p className="text-xs text-slate-500">
-                Arquivo: <strong>{arquivo?.name}</strong> ({linhasBrutas.length} linhas detectadas)
+                Arquivo: <strong>{arquivo?.name}</strong> ({linhasBrutas.length} linhas detectadas{origemLeitura ? ` · lido da ${origemLeitura}` : ''})
               </p>
             </div>
 
@@ -355,7 +367,7 @@ export const ImportarView: React.FC = () => {
 
           {/* Tabela de Prévia Linha a Linha */}
           <div className="border border-slate-200 rounded-lg overflow-x-auto max-h-96">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="tabela-cartoes w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-200">
                 <tr className="text-slate-600 font-bold uppercase text-[10px]">
                   <th className="p-2.5">Linha</th>

@@ -212,7 +212,7 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({ onGerarOficioCom
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="tabela-cartoes w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                 {ehNucleo && <th className="py-2.5 px-3 w-10">Sel.</th>}

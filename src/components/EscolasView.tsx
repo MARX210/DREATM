@@ -319,7 +319,7 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 scrollbar-thin">
+            <div className="flex flex-wrap items-center gap-1.5 pb-1.5">
               <button
                 type="button"
                 onClick={() => setMunicipioFiltro('todos')}
@@ -647,7 +647,7 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
           </div>
 
           {/* Navegação por Abas da Ficha (Mobile friendly) */}
-          <div className="border-b border-slate-200 px-4 sm:px-6 bg-white flex items-center gap-2 overflow-x-auto">
+          <div className="border-b border-slate-200 px-3 sm:px-6 bg-white flex flex-wrap items-center gap-x-2">
             <button
               type="button"
               onClick={() => setAbaDetalhe('alunos')}
@@ -726,7 +726,7 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
                 ) : (
                   <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                      <table className="tabela-cartoes w-full text-left text-xs">
                         <thead>
                           <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
                             <th className="py-2.5 px-3">Status</th>
