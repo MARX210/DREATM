@@ -1,5 +1,5 @@
 /**
- * Utilitário Unificado de Impressão de Documentos Oficiais SEDUC-PA / COEES
+ * Utilitário Unificado de Impressão de Documentos Oficiais SEDUC-PA / DEEI
  * Garante que ao clicar em "Imprimir", o documento abra imediatamente tanto
  * via nova janela de impressão quanto via modal de alta fidelidade na tela.
  */
@@ -53,7 +53,7 @@ function prepararHtmlComScript(htmlConteudo: string, titulo: string): string {
 /**
  * Abre o documento em nova aba usando Blob URL com tipo MIME correto e dispara a impressão
  */
-export function abrirEmNovaJanelaEImprimir(htmlConteudo: string, titulo: string = 'Documento Oficial COEES - SEDUC-PA'): boolean {
+export function abrirEmNovaJanelaEImprimir(htmlConteudo: string, titulo: string = 'Documento Oficial DEEI - SEDUC-PA'): boolean {
   try {
     const htmlFinal = prepararHtmlComScript(htmlConteudo, titulo);
     const blob = new Blob([htmlFinal], { type: 'text/html;charset=utf-8' });
@@ -98,7 +98,7 @@ export function abrirEmNovaJanelaEImprimir(htmlConteudo: string, titulo: string 
  * 1. Dispara o evento para abrir o modal oficial de alta fidelidade na tela (0ms)
  * 2. Tenta abrir a caixa nativa de impressão/nova aba diretamente
  */
-export function imprimirHtml(htmlConteudo: string, titulo: string = 'Documento Oficial COEES - SEDUC-PA') {
+export function imprimirHtml(htmlConteudo: string, titulo: string = 'Documento Oficial DEEI - SEDUC-PA') {
   // 1. Abre imediatamente o visualizador modal na interface (o usuário NUNCA fica com tela parada)
   window.dispatchEvent(
     new CustomEvent<DocumentoImpressaoEvent>('seduc-abrir-impressao', {
@@ -110,6 +110,6 @@ export function imprimirHtml(htmlConteudo: string, titulo: string = 'Documento O
   abrirEmNovaJanelaEImprimir(htmlConteudo, titulo);
 }
 
-export function abrirEmNovaAbaParaImpressao(htmlConteudo: string, titulo: string = 'Documento Oficial COEES - SEDUC-PA') {
+export function abrirEmNovaAbaParaImpressao(htmlConteudo: string, titulo: string = 'Documento Oficial DEEI - SEDUC-PA') {
   abrirEmNovaJanelaEImprimir(htmlConteudo, titulo);
 }

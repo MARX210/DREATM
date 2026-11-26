@@ -296,7 +296,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
   };
 
   const secoesMenu = [
-    { id: 'orientacoes', label: 'Orientações COEES', icone: AlertCircle },
+    { id: 'orientacoes', label: 'Orientações DEEI', icone: AlertCircle },
     { id: 'identificacao', label: '1. Identificação', icone: User },
     { id: 'familia', label: '2. Família', icone: Users },
     { id: 'escolas', label: '3 e 4. Escolas & AEE', icone: School },
@@ -312,7 +312,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto">
       <div className="relative w-full max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[92vh] flex flex-col print:max-h-none print:shadow-none print:border-none print:w-full print:rounded-none">
         
-        {/* Cabeçalho Oficial do Documento - Padrão COEES / SEDUC-PA */}
+        {/* Cabeçalho Oficial do Documento - Padrão DEEI / SEDUC-PA */}
         <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 print:bg-white print:text-black print:border-b-2 print:border-black print:p-2 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 print:hidden">
@@ -320,7 +320,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
             </div>
             <div>
               <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-400 print:text-slate-700">
-                Governo do Estado do Pará • SEDUC • COEES
+                Governo do Estado do Pará • SEDUC • DEEI
               </div>
               <h2 className="text-base sm:text-lg font-black tracking-tight text-white print:text-black">
                 Estudo de Caso — Avaliação e Encaminhamento
@@ -396,7 +396,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
           <div className="flex-1 overflow-y-auto p-4 bg-slate-200/70 flex flex-col items-center">
             <div className="w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-300 overflow-hidden flex flex-col mb-4">
               <div className="bg-slate-800 text-white px-4 py-2 flex items-center justify-between text-xs font-semibold">
-                <span>Visualização Prévia — Modelo Oficial COEES / SEDUC-PA</span>
+                <span>Visualização Prévia — Modelo Oficial DEEI / SEDUC-PA</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -460,7 +460,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
               Secretaria Adjunta de Educação Básica • Diretoria de Diversidade e Inclusão
             </div>
             <div className="text-xs font-black uppercase tracking-wider text-slate-900 mt-1">
-              Coordenadoria de Educação Especial — COEES
+              Diretoria de Educação Especial Inclusiva — DEEI
             </div>
             <h1 className="text-base font-black uppercase text-slate-900 mt-2 underline">
               Estudo de Caso — Instrumento Oficial de Avaliação Inicial
@@ -468,14 +468,14 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
           </div>
 
           {/* ================================================================ */}
-          {/* SEÇÃO 0: ORIENTAÇÕES PARA O PREENCHIMENTO (COEES / SEDUC)         */}
+          {/* SEÇÃO 0: ORIENTAÇÕES PARA O PREENCHIMENTO (DEEI / SEDUC)         */}
           {/* ================================================================ */}
           {(secaoAtiva === 'orientacoes' || false) && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 sm:p-5 text-amber-900 space-y-3">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 text-amber-600" />
                 <h3 className="font-bold text-sm text-amber-950 uppercase">
-                  Orientações Oficiais COEES / SEDUC-PA para o Preenchimento
+                  Orientações Oficiais DEEI / SEDUC-PA para o Preenchimento
                 </h3>
               </div>
               <ol className="list-decimal list-inside text-xs space-y-1.5 text-amber-900/90 leading-relaxed">
@@ -1356,7 +1356,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
                 Levantamento das Necessidades de Apoios do SAEE
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                Conforme os critérios oficiais da COEES/SEDUC-PA para solicitação de profissionais especializados.
+                Conforme os critérios oficiais da DEEI/SEDUC-PA para solicitação de profissionais especializados.
               </p>
             </div>
 
@@ -1565,7 +1565,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
             }`}>
               {formData.status === 'concluido' ? 'Concluído' : 'Em Elaboração (Rascunho)'}
             </span>
-            <span className="text-slate-500">Modelo Oficial COEES / SEDUC-PA</span>
+            <span className="text-slate-500">Modelo Oficial DEEI / SEDUC-PA</span>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">

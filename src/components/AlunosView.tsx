@@ -6,7 +6,7 @@ import { LegendaSemaforo } from './LegendaSemaforo';
 import { AlunoModal } from './AlunoModal';
 import { EstudoDeCasoModal } from './EstudoDeCasoModal';
 import { PEIModal } from './PEIModal';
-import { exportarAlunosExcel } from '../lib/import/excel';
+import { BotaoExportarLista } from './BotaoExportarLista';
 import { 
   Search, 
   Plus, 
@@ -48,7 +48,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
   const [modoEdicao, setModoEdicao] = useState(false);
   const [abaInicialModal, setAbaInicialModal] = useState<'dados' | 'atendimento' | 'documentos' | 'pdi'>('dados');
 
-  // Estados dos Modais Oficiais COEES
+  // Estados dos Modais Oficiais DEEI
   const [alunoParaEstudo, setAlunoParaEstudo] = useState<AlunoComStatus | null>(null);
   const [alunoParaPEI, setAlunoParaPEI] = useState<AlunoComStatus | null>(null);
 
@@ -154,15 +154,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 w-full sm:w-auto">
-          <button
-            type="button"
-            id="btn-exportar-alunos-excel"
-            onClick={() => exportarAlunosExcel(alunosFiltrados, 'Alunos_AEE_SEDUC_Altamira.xlsx')}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Exportar Excel
-          </button>
+          <BotaoExportarLista alunos={alunosFiltrados} titulo="Alunos do AEE" rotulo="Exportar" />
 
           <button
             type="button"

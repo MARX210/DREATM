@@ -55,7 +55,7 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
   const escolaAluno = escolas.find(e => e.id === aluno.escola_id);
   const turmaAluno = turmas.find(t => t.id === aluno.turma_id);
 
-  // Inicializa com PEI existente ou template oficial da COEES
+  // Inicializa com PEI existente ou template oficial da DEEI
   const [formData, setFormData] = useState<PEIOfficial>(() => {
     const existente = obterPEI(aluno.id);
     if (existente) return existente;
@@ -200,7 +200,7 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
             </div>
             <div>
               <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-sky-400 print:text-slate-700">
-                Governo do Estado do Pará • SEDUC • COEES
+                Governo do Estado do Pará • SEDUC • DEEI
               </div>
               <h2 className="text-base sm:text-lg font-black tracking-tight text-white print:text-black">
                 Plano Educacional Individualizado — PEI
@@ -340,19 +340,19 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
               Secretaria Adjunta de Educação Básica • Diretoria de Diversidade e Inclusão
             </div>
             <div className="text-xs font-black uppercase tracking-wider text-slate-900 mt-1">
-              Coordenadoria de Educação Especial — COEES
+              Diretoria de Educação Especial Inclusiva — DEEI
             </div>
             <h1 className="text-base font-black uppercase text-slate-900 mt-2 underline">
               Plano Educacional Individualizado — PEI
             </h1>
           </div>
 
-          {/* ORIENTAÇÕES COEES */}
+          {/* ORIENTAÇÕES DEEI */}
           {(secaoAtiva === 'orientacoes' || false) && (
             <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-sky-950 space-y-2.5 text-xs leading-relaxed">
               <h3 className="font-black text-sky-900 uppercase flex items-center gap-2 text-xs">
                 <AlertCircle className="w-4 h-4 text-sky-600" />
-                Orientações Oficiais da COEES / SEDUC-PA para o PEI
+                Orientações Oficiais da DEEI / SEDUC-PA para o PEI
               </h3>
               <p>
                 O Plano Educacional Individualizado (PEI) deve ser construído de forma <strong>colaborativa</strong> entre os professores da sala de aula comum, o(a) professor(a) do AEE e a equipe pedagógica.
@@ -856,7 +856,7 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
             }`}>
               {formData.status === 'vigente' ? 'PEI Vigente' : 'Rascunho'}
             </span>
-            <span className="text-slate-500">Padrão COEES / SEDUC-PA</span>
+            <span className="text-slate-500">Padrão DEEI / SEDUC-PA</span>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">

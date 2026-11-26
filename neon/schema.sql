@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS app_users (
   nome text NOT NULL,
   email text NOT NULL,
   cargo text,
-  papel text NOT NULL CHECK (papel IN ('nucleo_diretor','nucleo_tecnico','diretor_escola','secretaria_escola')),
+  papel text NOT NULL CONSTRAINT app_users_papel_check CHECK (papel IN ('nucleo_diretor','nucleo_tecnico','diretor_escola','secretaria_escola','professor_aee')),
   escola_id text NULL,
   ativo boolean NOT NULL DEFAULT true,
   senha_hash text NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS app_users (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT escola_ou_nucleo CHECK (
-    (papel IN ('diretor_escola','secretaria_escola') AND escola_id IS NOT NULL) OR
+    (papel IN ('diretor_escola','secretaria_escola','professor_aee') AND escola_id IS NOT NULL) OR
     (papel IN ('nucleo_diretor','nucleo_tecnico') AND escola_id IS NULL)
   )
 );

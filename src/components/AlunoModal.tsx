@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../lib/store';
-import { AlunoComStatus, Aluno, SituacaoDoc, SexoTipo, TipoDocumento, StatusPDI } from '../types';
+import { AlunoComStatus, Aluno, SituacaoDoc, SexoTipo, TipoDocumento, StatusPDI, TIPOS_DOCUMENTO, rotuloTipoDocumento } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { AlunoSchema, CidValidator } from '../lib/validators';
 import { imprimirHtml } from '../lib/documentos/imprimirDocumento';
 import { gerarHtmlPDI } from '../lib/documentos/geradorHtmlPDI';
-import { enviarArquivo, abrirDocumento } from '../lib/api/files';
+import { enviarArquivo, abrirDocumento, ACCEPT_ARQUIVOS, DESCRICAO_FORMATOS, formatoDoArquivo, podeVisualizar } from '../lib/api/files';
 import { 
   X, 
   User, 
@@ -21,7 +21,8 @@ import {
   Trash2, 
   Calendar,
   Clock,
-  Printer
+  Printer,
+  Eye
 } from 'lucide-react';
 
 interface AlunoModalProps {
@@ -732,10 +733,10 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-900">
-                    Anexar Laudo Médico ou Estudo de Caso (PDF / Imagem até 10 MB)
+                    Anexar Laudo, Estudo de Caso, PAEE ou PEI (PDF, Word e outros formatos — até 4 MB)
                   </h4>
                   <p className="text-[11px] text-slate-500">
-                    Armazenamento privado: só usuários autorizados da escola e do Núcleo abrem os arquivos (PDF, JPG, PNG, WEBP ou DOCX, até 4 MB; fotos são reduzidas automaticamente)
+                    Armazenamento privado: só usuários autorizados da escola e do Núcleo abrem os arquivos. Formatos aceitos: {DESCRICAO_FORMATOS}. Até 4 MB; fotos são reduzidas automaticamente.
                   </p>
                 </div>
 
@@ -745,14 +746,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     onChange={(e) => setDocTipo(e.target.value as TipoDocumento)}
                     className="text-xs rounded-lg border border-slate-200 px-3 py-1.5 bg-white font-medium text-slate-700"
                   >
-                    <option value="laudo">Laudo Médico Homologado</option>
-                    <option value="estudo_de_caso">Estudo de Caso Pedagógico</option>
-                    <option value="pdi">PDI Escaneado / Assinado</option>
-                    <option value="identidade">Identidade / CPF / Certidão de Nascimento</option>
-                    <option value="comprovante">Comprovante de Residência</option>
-                    <option value="foto">Foto do Aluno</option>
-                    <option value="contrato">Contrato de Acompanhante</option>
-                    <option value="outro">Outro Documento Comprobatório</option>
+                    {TIPOS_DOCUMENTO.map(t => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
                   </select>
 
                   <input
@@ -768,7 +762,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     Selecionar Arquivo
                     <input
                       type="file"
-                      accept=".pdf,.png,.jpg,.jpeg,.webp,.docx"
+                      accept={ACCEPT_ARQUIVOS}
                       onChange={handleUploadDoc}
                       className="hidden"
                     />
@@ -799,7 +793,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                         <div>
                           <div className="text-xs font-bold text-slate-900">{doc.titulo}</div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-2">
-                            <span className="capitalize">{doc.tipo.replace('_', ' ')}</span>
+                            <span>{rotuloTipoDocumento(doc.tipo)}</span>
                             <span>•</span>
                             <span>{doc.tamanho_bytes ? `${Math.round(doc.tamanho_bytes / 1024)} KB` : '—'}</span>
                             <span>•</span>
@@ -809,13 +803,25 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                       </div>
 
                       <div className="flex items-center gap-2">
+                        {podeVisualizar(doc.file_name, doc.mime_type) && (
+                          <button
+                            type="button"
+                            onClick={() => abrirDocumento(doc.id, doc.file_name || doc.titulo, 'abrir')}
+                            className="px-2.5 py-1 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium flex items-center gap-1"
+                            title="Visualizar no navegador"
+                          >
+                            <Eye className="w-3 h-3" />
+                            Abrir
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => abrirDocumento(doc.id, doc.file_name || doc.titulo)}
+                          onClick={() => abrirDocumento(doc.id, doc.file_name || doc.titulo, 'baixar')}
                           className="px-2.5 py-1 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-medium flex items-center gap-1"
+                          title={`Salvar o arquivo original (${formatoDoArquivo(doc.file_name, doc.mime_type)})`}
                         >
                           <Download className="w-3 h-3" />
-                          Baixar
+                          Baixar {formatoDoArquivo(doc.file_name, doc.mime_type)}
                         </button>
                         <button
                           type="button"
@@ -865,7 +871,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    Gerar PDF do PDI
+                    Imprimir / Baixar PDI
                   </button>
 
                   <button
@@ -968,7 +974,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Metas para o 1º Bimestre</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Metas para o 1º Semestre</label>
                     <textarea
                       rows={2}
                       disabled={!editandoPdi}
@@ -979,7 +985,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Metas para o 2º Bimestre</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Metas para o 2º Semestre</label>
                     <textarea
                       rows={2}
                       disabled={!editandoPdi}

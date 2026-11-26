@@ -64,7 +64,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-900 antialiased selection:bg-sky-100 selection:text-sky-900">
-      {/* 1. Cabeçalho Institucional Oficial SEDUC-PA / DRE Altamira */}
+      {/* 1. Cabeçalho com a marca AEE Conecta */}
       <CabecalhoInstitucional subtitulo="Sistema Integrado de Acompanhamento do AEE" />
 
       {/* 2. Topbar de Navegação / Ações com Simulador RLS */}
@@ -86,7 +86,7 @@ function AppContent() {
             <span className="px-2.5 py-1 rounded-md bg-slate-100 font-bold text-slate-700 capitalize">
               {telaEfetiva === 'dashboard' && 'Dashboard'}
               {telaEfetiva === 'alunos' && 'Alunos & AEE'}
-              {telaEfetiva === 'documentos_coees' && 'Estudo de Caso & PEI (COEES)'}
+              {telaEfetiva === 'documentos_coees' && 'Estudo de Caso & PEI (DEEI)'}
               {telaEfetiva === 'escolas' && (ehNucleo ? 'Escolas da Regional' : 'Minha Escola')}
               {telaEfetiva === 'turmas' && 'Turmas e Turnos'}
               {telaEfetiva === 'pendencias' && 'Demandas & Pendências'}
@@ -187,7 +187,7 @@ function AppContent() {
       <footer className="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 text-center text-xs text-slate-500">
         <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div>
-            <strong>SEDUC-PA</strong> · Diretoria Regional de Ensino — DRE Altamira · Núcleo de Educação Especial (NEE)
+            <strong>AEE Conecta</strong> · Gestão do Atendimento Educacional Especializado · © {new Date().getFullYear()} MV_NEXUS
           </div>
           <div className="text-[11px] text-slate-400">
             Sistema de Gestão e Acompanhamento do AEE · Conformidade com a Lei nº 13.146/2015 e LGPD

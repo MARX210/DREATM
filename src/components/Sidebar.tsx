@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAppStore } from '../lib/store';
+import { LogoAEEConecta } from './LogoAEEConecta';
 import { 
   LayoutDashboard, 
   School, 
@@ -64,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       id: 'documentos_coees' as TelaAtiva,
       label: 'Estudo de Caso & PEI',
-      descricao: 'Modelos Oficiais COEES / SEDUC',
+      descricao: 'Modelos Oficiais DEEI / SEDUC',
       icone: FileSpreadsheet,
       visivel: true,
       badge: (estudosDeCaso?.length || 0) + (peis?.length || 0),
@@ -143,19 +144,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {/* Header da Sidebar */}
         <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-600 flex items-center justify-center font-black text-white text-sm shadow-md">
-              PA
-            </div>
-            <div>
-              <div className="text-sm font-black tracking-wide text-white uppercase">
-                AEE · Altamira
-              </div>
-              <div className="text-[10px] text-slate-400">
-                SEDUC Pará · DRE Altamira
-              </div>
-            </div>
-          </div>
+          <LogoAEEConecta tema="escuro" tamanho="sm" />
 
           <button 
             type="button" 
@@ -229,7 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="text-slate-300 font-medium">Ano Letivo 2026</span>
           </div>
           <div className="text-[10px] text-slate-500 leading-tight">
-            Garantia da Educação Especial Inclusiva · SEDUC-PA
+            AEE Conecta · © MV_NEXUS
           </div>
         </div>
       </aside>

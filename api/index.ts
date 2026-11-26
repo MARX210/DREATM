@@ -14,7 +14,7 @@ const sign = (v: string) => createHmac('sha256', secret()).update(v).digest('hex
 const tokenFor = (id: string) => { const p = Buffer.from(JSON.stringify({ id, exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url'); return `${p}.${sign(p)}`; };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODULES = ['escolas', 'profissionais', 'turmas', 'alunos', 'pdis', 'estudos_de_caso', 'peis', 'documentos', 'oficios'] as const;
-const PAPEIS = ['nucleo_diretor', 'nucleo_tecnico', 'diretor_escola', 'secretaria_escola'];
+const PAPEIS = ['nucleo_diretor', 'nucleo_tecnico', 'diretor_escola', 'secretaria_escola', 'professor_aee'];
 const json = (res: VercelResponse, status: number, data: any) => res.status(status).json(data);
 const isNucleo = (u: any) => u?.papel === 'nucleo_diretor' || u?.papel === 'nucleo_tecnico';
 const publicUser = (u: any) => ({ id: u.id, nome: u.nome, email: u.email, cargo: u.cargo || '', papel: u.papel, escola_id: u.escola_id ?? null, ativo: u.ativo, created_at: u.created_at, ultimo_acesso: u.ultimo_acesso || undefined });
@@ -42,16 +42,67 @@ const audit = async (user: any, acao: string, tabela: string, registro_id?: stri
 
 // ---------- arquivos (Vercel Blob PRIVADO: nada é público, todo acesso passa por esta API) ----------
 const MAX_ARQUIVO = 4 * 1024 * 1024; // limite do corpo de uma Função da Vercel é 4,5 MB
-const sniff = (b: Buffer): string | null => {
-  if (b.length < 12) return null;
-  if (b.subarray(0, 4).toString('latin1') === '%PDF') return 'application/pdf';
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
-  if (b[0] === 0x89 && b.subarray(1, 4).toString('latin1') === 'PNG') return 'image/png';
-  if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
-  if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-  return null;
+// Formatos aceitos: a extensão define o tipo e o conteúdo do arquivo precisa confirmar (assinatura binária).
+const PDF = (b: Buffer) => b.subarray(0, 5).toString('latin1') === '%PDF-';
+const JPG = (b: Buffer) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+const PNG = (b: Buffer) => b[0] === 0x89 && b.subarray(1, 4).toString('latin1') === 'PNG';
+const WEBP = (b: Buffer) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP';
+const GIF = (b: Buffer) => b.subarray(0, 4).toString('latin1') === 'GIF8';
+const ZIP = (b: Buffer) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04; // DOCX, XLSX, PPTX, ODT, ODS, ODP
+const OLE = (b: Buffer) => b.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])); // DOC, XLS, PPT
+const RTF = (b: Buffer) => b.subarray(0, 5).toString('latin1') === '{\\rtf';
+const TEXTO = (b: Buffer) => !b.subarray(0, 8192).includes(0); // texto puro: sem bytes nulos
+const FORMATOS: Record<string, { mime: string; ok: (b: Buffer) => boolean }> = {
+  pdf: { mime: 'application/pdf', ok: PDF },
+  jpg: { mime: 'image/jpeg', ok: JPG }, jpeg: { mime: 'image/jpeg', ok: JPG },
+  png: { mime: 'image/png', ok: PNG }, webp: { mime: 'image/webp', ok: WEBP }, gif: { mime: 'image/gif', ok: GIF },
+  doc: { mime: 'application/msword', ok: OLE },
+  docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ok: ZIP },
+  odt: { mime: 'application/vnd.oasis.opendocument.text', ok: ZIP },
+  rtf: { mime: 'application/rtf', ok: RTF },
+  txt: { mime: 'text/plain; charset=utf-8', ok: TEXTO },
+  xls: { mime: 'application/vnd.ms-excel', ok: OLE },
+  xlsx: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ok: ZIP },
+  ods: { mime: 'application/vnd.oasis.opendocument.spreadsheet', ok: ZIP },
+  csv: { mime: 'text/csv; charset=utf-8', ok: TEXTO },
+  ppt: { mime: 'application/vnd.ms-powerpoint', ok: OLE },
+  pptx: { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ok: ZIP },
+  odp: { mime: 'application/vnd.oasis.opendocument.presentation', ok: ZIP },
 };
+const extensao = (nome: string) => (nome.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1] || '');
+/** Retorna o tipo do arquivo, ou uma mensagem de erro quando o formato não é aceito/não confere. */
+const identificarArquivo = (b: Buffer, nome: string): { mime: string } | { erro: string } => {
+  if (b.length < 4) return { erro: 'Arquivo vazio ou corrompido.' };
+  const ext = extensao(nome);
+  const f = FORMATOS[ext];
+  if (f) return f.ok(b) ? { mime: f.mime } : { erro: `O conteúdo do arquivo não corresponde à extensão .${ext}. Abra-o no programa original e salve novamente.` };
+  // sem extensão reconhecida: aceita só se o conteúdo for claramente PDF ou imagem
+  if (PDF(b)) return { mime: 'application/pdf' };
+  if (JPG(b)) return { mime: 'image/jpeg' };
+  if (PNG(b)) return { mime: 'image/png' };
+  return { erro: 'Formato não permitido. Envie PDF, Word (DOC/DOCX), ODT, RTF, TXT, planilha (XLS/XLSX/ODS/CSV), apresentação (PPT/PPTX/ODP) ou imagem (JPG/PNG/WEBP/GIF).' };
+};
+/** PDF e imagens abrem no navegador; os demais formatos são baixados. */
+const abreNoNavegador = (mime: string) => mime === 'application/pdf' || mime.startsWith('image/');
 const nomeSeguro = (n: string) => (n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(-80)) || 'arquivo';
+
+// Migração automática (idempotente): bancos criados antes do perfil "Professor(a) de AEE" têm a regra
+// CHECK antiga em app_users.papel. Roda uma única vez por instância, só quando esse perfil é gravado.
+let papelProfessorOk = false;
+const garantirPapelProfessor = async () => {
+  if (papelProfessorOk) return;
+  const db = sql();
+  const r: any[] = await db`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='app_users'::regclass AND conname='app_users_papel_check'`;
+  if (!r.length || !String(r[0].def).includes('professor_aee')) {
+    await db.transaction([
+      db`ALTER TABLE app_users DROP CONSTRAINT IF EXISTS app_users_papel_check`,
+      db`ALTER TABLE app_users ADD CONSTRAINT app_users_papel_check CHECK (papel IN ('nucleo_diretor','nucleo_tecnico','diretor_escola','secretaria_escola','professor_aee'))`,
+      db`ALTER TABLE app_users DROP CONSTRAINT IF EXISTS escola_ou_nucleo`,
+      db`ALTER TABLE app_users ADD CONSTRAINT escola_ou_nucleo CHECK ((papel IN ('diretor_escola','secretaria_escola','professor_aee') AND escola_id IS NOT NULL) OR (papel IN ('nucleo_diretor','nucleo_tecnico') AND escola_id IS NULL))`,
+    ]);
+  }
+  papelProfessorOk = true;
+};
 
 const nucleoAtivosDiretores = async () => Number((await sql()`SELECT count(*)::int AS c FROM app_users WHERE papel='nucleo_diretor' AND ativo=true`)[0].c);
 
@@ -185,10 +236,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const buf: Buffer | null = Buffer.isBuffer(req.body) ? req.body : null;
         if (!buf || !buf.length) return json(res, 400, { error: 'Arquivo vazio ou não recebido.' });
         if (buf.length > MAX_ARQUIVO) return json(res, 413, { error: 'Arquivo acima de 4 MB. Reduza ou comprima o PDF e tente novamente.' });
-        const contentType = sniff(buf);
-        if (!contentType) return json(res, 415, { error: 'Formato não permitido. Envie PDF, JPG, PNG, WEBP ou DOCX.' });
-        const pathname = `alunos/${aluno.escola_id}/${alunoId}/${randomUUID()}-${nomeSeguro(q.get('nome') || 'arquivo')}`;
-        await put(pathname, buf, { access: 'private', contentType, addRandomSuffix: false });
+        const nomeOriginal = q.get('nome') || 'arquivo';
+        const tipo = identificarArquivo(buf, nomeOriginal);
+        if ('erro' in tipo) return json(res, 415, { error: tipo.erro });
+        const contentType = tipo.mime;
+        const pathname = `alunos/${aluno.escola_id}/${alunoId}/${randomUUID()}-${nomeSeguro(nomeOriginal)}`;
+        if (!process.env.BLOB_READ_WRITE_TOKEN) {
+          console.error('files: BLOB_READ_WRITE_TOKEN ausente');
+          return json(res, 503, { error: 'O armazenamento de arquivos não está configurado no servidor (Vercel Blob). Avise o administrador do sistema.' });
+        }
+        try {
+          await put(pathname, buf, { access: 'private', contentType, addRandomSuffix: false });
+        } catch (e: any) {
+          console.error('files put', e?.message);
+          return json(res, 502, { error: 'O servidor de arquivos não aceitou o envio agora. Aguarde um minuto e tente novamente.' });
+        }
         return json(res, 200, { pathname, size: buf.length, contentType });
       }
       if (req.method === 'GET') {
@@ -203,8 +265,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!r || r.statusCode !== 200 || !r.stream) return json(res, 404, { error: 'Arquivo não encontrado no armazenamento.' });
         const out = Buffer.from(await new Response(r.stream).arrayBuffer());
         const nome = nomeSeguro(String(rec.data?.file_name || rec.data?.titulo || 'documento'));
-        res.setHeader('Content-Type', r.blob.contentType || 'application/octet-stream');
-        res.setHeader('Content-Disposition', `inline; filename="${nome}"`);
+        const mime = r.blob.contentType || 'application/octet-stream';
+        res.setHeader('Content-Type', mime);
+        res.setHeader('Content-Disposition', `${abreNoNavegador(mime) ? 'inline' : 'attachment'}; filename="${nome}"; filename*=UTF-8''${encodeURIComponent(String(rec.data?.file_name || nome))}`);
         await audit(user, 'DOWNLOAD_DOCUMENTO', 'documentos_aluno', docId, { titulo: rec.data?.titulo });
         return res.status(200).send(out);
       }
@@ -231,6 +294,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (senha && senha.length < 12) return json(res, 400, { error: 'A senha deve ter no mínimo 12 caracteres.' });
         const id = typeof body.id === 'string' && UUID.test(body.id) ? body.id.toLowerCase() : null;
         const atual: any = id ? (await sql()`SELECT id,papel,ativo FROM app_users WHERE id=${id}`)[0] : null;
+        if (papel === 'professor_aee') await garantirPapelProfessor();
         try {
           if (atual) {
             if ((atual.papel === 'nucleo_diretor' && (papel !== 'nucleo_diretor' || !ativo)) && (await nucleoAtivosDiretores()) <= 1)

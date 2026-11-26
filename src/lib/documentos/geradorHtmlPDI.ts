@@ -234,7 +234,7 @@ export function gerarHtmlPDI(pdi: Partial<PDI> & {
     <div class="cabecalho-oficial">
       <div class="governo">Governo do Estado do Pará • Secretaria de Estado de Educação — SEDUC</div>
       <div class="secretaria">Secretaria Adjunta de Educação Básica • Diretoria de Diversidade e Inclusão</div>
-      <div class="coees">Coordenadoria de Educação Especial — COEES • DRE Altamira</div>
+      <div class="coees">Diretoria de Educação Especial Inclusiva — DEEI • DRE Altamira</div>
       <div class="titulo-doc">PLANO DE DESENVOLVIMENTO INDIVIDUAL — PDI (${ano})</div>
     </div>
 
@@ -321,13 +321,13 @@ export function gerarHtmlPDI(pdi: Partial<PDI> & {
       <div class="campo-texto">${escapeHtml(pdi.estrategias_pedagogicas || 'Adaptação de materiais instrucionais, flexibilização temporal e apoio especializado no contraturno.')}</div>
     </div>
 
-    <!-- 6. METAS BIMESTRAIS -->
+    <!-- 6. METAS SEMESTRAIS -->
     <div class="secao-bloco">
-      <div class="secao-titulo">6. Metas e Avanços por Bimestre</div>
+      <div class="secao-titulo">6. Metas e Avanços por Semestre</div>
       <table class="tabela-dados">
         <tr>
-          <th style="width: 50%;">1º Bimestre</th>
-          <th style="width: 50%;">2º Bimestre</th>
+          <th style="width: 50%;">1º Semestre</th>
+          <th style="width: 50%;">2º Semestre</th>
         </tr>
         <tr>
           <td class="campo-texto">${escapeHtml(pdi.metas_bimestre_1 || 'Metas em planejamento')}</td>
@@ -355,7 +355,7 @@ export function gerarHtmlPDI(pdi: Partial<PDI> & {
     </div>
     
     <div style="text-align: right; font-size: 8pt; color: #64748b; margin-top: 20px;">
-      Data de elaboração: ${dataElab} • Sistema COEES — DRE Altamira • SEDUC-PA
+      Data de elaboração: ${dataElab} • Gerado pelo AEE Conecta
     </div>
   </div>
 

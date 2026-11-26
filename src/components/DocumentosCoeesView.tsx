@@ -88,14 +88,14 @@ export const DocumentosCoeesView: React.FC = () => {
   return (
     <div className="w-full space-y-6">
       
-      {/* Header com Identidade Institucional COEES / SEDUC-PA */}
+      {/* Header com Identidade Institucional DEEI / SEDUC-PA */}
       <div 
         id="header-documentos-coees"
         className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4 w-full"
       >
         <div className="min-w-0 flex-1">
           <div className="text-xs font-bold uppercase tracking-wider text-sky-700">
-            Coordenadoria de Educação Especial — COEES • SEDUC-PA
+            Diretoria de Educação Especial Inclusiva — DEEI • SEDUC-PA
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
             Estudo de Caso & Plano Educacional Individualizado (PEI)
@@ -144,7 +144,7 @@ export const DocumentosCoeesView: React.FC = () => {
               }`}
             >
               <BookOpen className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Orientações COEES</span>
+              <span>Orientações DEEI</span>
             </button>
           </div>
         </div>
@@ -439,12 +439,12 @@ export const DocumentosCoeesView: React.FC = () => {
         </div>
       )}
 
-      {/* ABA 3: ORIENTAÇÕES INSTITUCIONAIS COEES */}
+      {/* ABA 3: ORIENTAÇÕES INSTITUCIONAIS DEEI */}
       {abaAtiva === 'orientacoes' && (
         <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
           <div>
             <h2 className="text-base font-black text-slate-900 uppercase">
-              Diretrizes Oficiais da Coordenadoria de Educação Especial (COEES / SEDUC-PA)
+              Diretrizes Oficiais da Diretoria de Educação Especial Inclusiva (DEEI / SEDUC-PA)
             </h2>
             <p className="text-xs text-slate-600 mt-1">
               Orientações para as Unidades Escolares da Rede Estadual de Ensino do Pará e equipes pedagógicas da DRE.

@@ -2,23 +2,31 @@ import React, { useState } from 'react';
 import { useAppStore } from '../lib/store';
 import { Turma, TurnoTipo } from '../types';
 import { StatusBadge } from './StatusBadge';
-import { Users, Plus, School, Clock, Check, X, AlertCircle } from 'lucide-react';
+import { Users, Plus, School, Clock, Check, X, AlertCircle, Pencil, GraduationCap } from 'lucide-react';
 
 export const TurmasView: React.FC = () => {
-  const { turmas, escolas, alunos, ehNucleo, minhaEscola, salvarTurma } = useAppStore();
+  const { turmas, escolas, alunos, profissionais, ehNucleo, minhaEscola, salvarTurma } = useAppStore();
 
   const [escolaFiltro, setEscolaFiltro] = useState<string>(ehNucleo ? 'todas' : (minhaEscola?.id || ''));
   const [modalAberta, setModalAberta] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
   // Form state
-  const [formData, setFormData] = useState<Partial<Turma>>({
-    escola_id: ehNucleo ? (escolas[0]?.id || '') : (minhaEscola?.id || ''),
+  const formVazio = (): Partial<Turma> => ({
+    escola_id: ehNucleo ? (escolaFiltro !== 'todas' ? escolaFiltro : (escolas[0]?.id || '')) : (minhaEscola?.id || ''),
     nome: '',
     ano_letivo: new Date().getFullYear(),
     turno: 'matutino',
     serie_ou_etapa: '',
+    professor_aee_id: null,
   });
+  const [formData, setFormData] = useState<Partial<Turma>>(formVazio);
+
+  const professoresDaEscola = profissionais.filter(p => p.escola_id === formData.escola_id && p.tipo === 'professor_aee' && p.ativo !== false);
+  const nomeProfessor = (id?: string | null) => (id ? profissionais.find(p => p.id === id)?.nome : undefined);
+
+  const abrirNova = () => { setFormData(formVazio()); setModalAberta(true); };
+  const abrirEdicao = (t: Turma) => { setFormData({ ...t, professor_aee_id: t.professor_aee_id ?? null }); setModalAberta(true); };
 
   const turmasFiltradas = turmas.filter(t => {
     if (escolaFiltro !== 'todas' && t.escola_id !== escolaFiltro) return false;
@@ -32,16 +40,11 @@ export const TurmasView: React.FC = () => {
       return;
     }
     setSalvando(true);
-    await salvarTurma(formData);
+    const r = await salvarTurma(formData);
     setSalvando(false);
+    if (!r.success) { alert(r.error || 'Não foi possível salvar a turma.'); return; }
     setModalAberta(false);
-    setFormData({
-      escola_id: ehNucleo ? (escolas[0]?.id || '') : (minhaEscola?.id || ''),
-      nome: '',
-      ano_letivo: new Date().getFullYear(),
-      turno: 'matutino',
-      serie_ou_etapa: '',
-    });
+    setFormData(formVazio());
   };
 
   return (
@@ -59,7 +62,7 @@ export const TurmasView: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setModalAberta(true)}
+          onClick={abrirNova}
           className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition-colors"
         >
           <Plus className="w-4 h-4" />
@@ -99,9 +102,19 @@ export const TurmasView: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-xs font-black text-slate-900 text-base">{turma.nome}</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 capitalize">
-                    {turma.turno}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 capitalize">
+                      {turma.turno}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => abrirEdicao(turma)}
+                      title="Editar turma"
+                      className="p-1 rounded-md text-slate-400 hover:text-sky-700 hover:bg-sky-50"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="text-xs text-slate-600 font-medium line-clamp-1 mb-1">
@@ -110,6 +123,14 @@ export const TurmasView: React.FC = () => {
 
                 <div className="text-[11px] text-slate-500 mb-3">
                   {turma.serie_ou_etapa || 'Ensino Regular'} • Ano {turma.ano_letivo}
+                </div>
+
+                <div className="text-[11px] mb-3 flex items-center gap-1.5">
+                  <GraduationCap className="w-3.5 h-3.5 text-purple-600" />
+                  <span className="text-slate-500">Professor(a) de AEE:</span>
+                  <span className={`font-semibold ${nomeProfessor(turma.professor_aee_id) ? 'text-purple-800' : 'text-slate-400 italic'}`}>
+                    {nomeProfessor(turma.professor_aee_id) || 'não indicado'}
+                  </span>
                 </div>
 
                 {/* Lista de Alunos da Educação Especial nesta turma */}
@@ -145,7 +166,7 @@ export const TurmasView: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-5 w-full max-w-md shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-bold text-slate-900">Cadastrar Nova Turma</h3>
+              <h3 className="text-sm font-bold text-slate-900">{formData.id ? 'Editar Turma' : 'Cadastrar Nova Turma'}</h3>
               <button onClick={() => setModalAberta(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
@@ -155,9 +176,9 @@ export const TurmasView: React.FC = () => {
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Escola *</label>
                 <select
-                  disabled={!ehNucleo}
+                  disabled={!ehNucleo || !!formData.id}
                   value={formData.escola_id}
-                  onChange={(e) => setFormData({ ...formData, escola_id: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, escola_id: e.target.value, professor_aee_id: null })}
                   required
                   className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 font-medium"
                 >
@@ -214,6 +235,23 @@ export const TurmasView: React.FC = () => {
                   onChange={(e) => setFormData({ ...formData, serie_ou_etapa: e.target.value })}
                   className="w-full rounded-lg border border-slate-200 p-2"
                 />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Professor(a) de AEE da Turma</label>
+                <select
+                  value={formData.professor_aee_id || ''}
+                  onChange={(e) => setFormData({ ...formData, professor_aee_id: e.target.value || null })}
+                  className="w-full rounded-lg border border-slate-200 p-2"
+                >
+                  <option value="">— Não indicado —</option>
+                  {professoresDaEscola.map(p => (
+                    <option key={p.id} value={p.id}>{p.nome}{p.usuario_id ? ' (com acesso ao sistema)' : ''}</option>
+                  ))}
+                </select>
+                {professoresDaEscola.length === 0 && (
+                  <p className="text-[11px] text-slate-500 mt-1">Nenhum Professor(a) de AEE cadastrado nesta escola (cadastre em Escolas › Profissionais ou crie o usuário em Usuários).</p>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

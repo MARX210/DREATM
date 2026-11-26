@@ -1,6 +1,10 @@
-# Sistema de Gestão de Educação Especial — SEDUC-PA (DRE Altamira)
+# AEE Conecta — Gestão do Atendimento Educacional Especializado
 
-Sistema integrado desenvolvido para o **Núcleo de Educação Especial da Diretoria Regional de Ensino de Altamira (DRE Altamira)** em articulação com a **Secretaria de Estado de Educação do Pará (SEDUC-PA)** e a **Coordenação de Educação Especial (COEES)**.
+**AEE Conecta** é um sistema da **MV_NEXUS** para redes de ensino acompanharem o Atendimento Educacional Especializado: alunos, escolas, profissionais, laudos, estudos de caso, PAEE, PEI, PDI e ofícios, com acesso separado por escola. Implantação atual: Núcleo de Educação Especial da DRE Altamira.
+
+**Documentos dos alunos:** aceita PDF, Word (DOC/DOCX), ODT, RTF, TXT, planilhas (XLS/XLSX/ODS/CSV), apresentações (PPT/PPTX/ODP) e imagens (JPG/PNG/WEBP/GIF), até 4 MB. O servidor confere o conteúdo real de cada arquivo.
+**Downloads:** documentos gerados (PDI, PEI, Estudo de Caso, Ofícios, relatórios) podem ser baixados em PDF, Word (.docx), Word 97-2003 (.doc) ou HTML; listas de alunos em Excel (.xlsx), LibreOffice (.ods), CSV ou relatório PDF/Word.
+**Banco de dados:** alterações de estrutura são aplicadas automaticamente pela API (não é preciso rodar SQL manualmente).
 
 O sistema centraliza o controle regional do **Atendimento Educacional Especializado (AEE)**, o semáforo de conformidade de atendimento, elaboração e vigência do **PDI (Plano de Desenvolvimento Individual)**, acompanhamento de laudos e estudos de caso, gestão de recursos humanos (professores de AEE e cuidadores/acompanhantes), emissão de ofícios à SEDUC e análise estatística abrangente dos 8 municípios da região da Transamazônica e Xingu.
 
@@ -61,7 +65,7 @@ O sistema atende a duas esferas de atuação educacional:
    - Pré-seleção automática de estudantes com déficits de profissionais para anexar ao documento.
    - Registro de protocolos de envio, respostas da SEDUC-PA e exportação em documento oficial para impressão/assinatura.
 
-7. **Documentos Oficiais COEES / SEDUC-PA:**
+7. **Documentos Oficiais DEEI / SEDUC-PA:**
    - Visualização e geração dos modelos padronizados de instrumentais da Secretaria de Educação.
 
 8. **Carga em Lote (Importador de Planilhas):**

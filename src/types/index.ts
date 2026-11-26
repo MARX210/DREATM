@@ -1,13 +1,22 @@
 // Tipos principais do Sistema de Gestão de Educação Especial
 // SEDUC-PA · DRE Altamira · Núcleo de Educação Especial
 
-export type PapelUsuario = 'nucleo_diretor' | 'nucleo_tecnico' | 'diretor_escola' | 'secretaria_escola';
+export type PapelUsuario = 'nucleo_diretor' | 'nucleo_tecnico' | 'diretor_escola' | 'secretaria_escola' | 'professor_aee';
+
+export const ROTULOS_PAPEL: Record<PapelUsuario, string> = {
+  nucleo_diretor: 'Diretor do Núcleo',
+  nucleo_tecnico: 'Técnico do Núcleo',
+  diretor_escola: 'Diretor Escolar',
+  secretaria_escola: 'Secretaria Escolar',
+  professor_aee: 'Professor(a) de AEE',
+};
+export const rotuloPapel = (papel: string): string => (ROTULOS_PAPEL as Record<string, string>)[papel] || papel;
 export type SexoTipo = 'M' | 'F';
 export type SituacaoDoc = 'com_laudo' | 'estudo_de_caso' | 'sem_laudo';
 export type TipoProfissional = 'professor_aee' | 'acompanhante';
 export type StatusPDI = 'rascunho' | 'vigente' | 'encerrado';
 export type StatusOficio = 'rascunho' | 'emitido' | 'enviado' | 'respondido';
-export type TipoDocumento = 'laudo' | 'estudo_de_caso' | 'pdi' | 'identidade' | 'comprovante' | 'foto' | 'contrato' | 'outro';
+export type TipoDocumento = 'laudo' | 'estudo_de_caso' | 'paee' | 'pei' | 'pdi' | 'identidade' | 'comprovante' | 'foto' | 'contrato' | 'outro';
 export type TurnoTipo = 'matutino' | 'vespertino' | 'noturno' | 'integral';
 
 export type StatusAtendimento = 
@@ -79,6 +88,9 @@ export interface Profissional {
   documento_ou_matricula?: string;
   telefone?: string;
   vinculo_contratual?: string;
+  /** Usuário do sistema (papel professor_aee) vinculado a este profissional */
+  usuario_id?: string | null;
+  email?: string;
   ativo: boolean;
   created_at: string;
 }
@@ -91,6 +103,8 @@ export interface Turma {
   turno?: TurnoTipo | string;
   ano_letivo: number;
   serie_ou_etapa?: string;
+  /** Professor(a) de AEE de referência da turma (id em profissionais) */
+  professor_aee_id?: string | null;
   created_at: string;
 }
 
@@ -218,7 +232,7 @@ export interface AuditLogItem {
 }
 
 // ============================================================================
-// MODELOS OFICIAIS: COEES / SEDUC-PA (COORDENADORIA DE EDUCAÇÃO ESPECIAL)
+// MODELOS OFICIAIS: DEEI / SEDUC-PA (COORDENADORIA DE EDUCAÇÃO ESPECIAL)
 // ============================================================================
 
 export type IndicadorAvaliacao = 'sim' | 'nao' | 'ED' | 'NA';
@@ -442,7 +456,7 @@ export interface EstudoDeCaso {
 }
 
 // ----------------------------------------------------------------------------
-// PEI (Plano Educacional Individualizado - COEES / SEDUC-PA)
+// PEI (Plano Educacional Individualizado - DEEI / SEDUC-PA)
 // ----------------------------------------------------------------------------
 
 export interface IndicadorPEI {
@@ -517,3 +531,20 @@ export interface PEIOfficial {
   created_by?: string;
   updated_at?: string;
 }
+
+// Tipos de documento do aluno, na ordem exibida no cadastro (Laudo, Estudo de Caso, PAEE e PEI primeiro)
+export const TIPOS_DOCUMENTO: { valor: TipoDocumento; rotulo: string }[] = [
+  { valor: 'laudo', rotulo: 'Laudo' },
+  { valor: 'estudo_de_caso', rotulo: 'Estudo de Caso' },
+  { valor: 'paee', rotulo: 'PAEE (Plano de Atendimento Educacional Especializado)' },
+  { valor: 'pei', rotulo: 'PEI (Plano Educacional Individualizado)' },
+  { valor: 'pdi', rotulo: 'PDI Escaneado / Assinado' },
+  { valor: 'identidade', rotulo: 'Identidade / CPF / Certidão de Nascimento' },
+  { valor: 'comprovante', rotulo: 'Comprovante de Residência' },
+  { valor: 'foto', rotulo: 'Foto do Aluno' },
+  { valor: 'contrato', rotulo: 'Contrato de Acompanhante' },
+  { valor: 'outro', rotulo: 'Outro Documento Comprobatório' },
+];
+
+export const rotuloTipoDocumento = (tipo: string): string =>
+  ({ laudo: 'Laudo', estudo_de_caso: 'Estudo de Caso', paee: 'PAEE', pei: 'PEI', pdi: 'PDI', identidade: 'Identidade / CPF', comprovante: 'Comprovante de Residência', foto: 'Foto do Aluno', contrato: 'Contrato de Acompanhante', outro: 'Outro Documento' } as Record<string, string>)[tipo] || tipo;

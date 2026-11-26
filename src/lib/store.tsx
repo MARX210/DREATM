@@ -100,6 +100,35 @@ interface AppStoreContextType {
 
 const AppStoreContext = createContext<AppStoreContextType | null>(null);
 
+const normalizarNome = (n: string) => n.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** Mantém o vínculo entre o usuário "Professor(a) de AEE" e o seu cadastro em Profissionais. */
+function vincularProfessorAoUsuario(lista: Profissional[], u: Profile): Profissional[] {
+  const atual = lista.find(p => p.usuario_id === u.id);
+  // deixou de ser professor(a) de AEE ou ficou sem escola: apenas desfaz o vínculo (o cadastro do profissional continua)
+  if (u.papel !== 'professor_aee' || !u.escola_id) {
+    return atual ? lista.map(p => p.id === atual.id ? { ...p, usuario_id: null } : p) : lista;
+  }
+  if (atual && atual.escola_id === u.escola_id) {
+    return lista.map(p => p.id === atual.id ? { ...p, nome: u.nome, email: u.email, tipo: 'professor_aee' } : p);
+  }
+  // mudou de escola: o cadastro antigo fica na escola anterior, sem vínculo
+  const base = atual ? lista.map(p => p.id === atual.id ? { ...p, usuario_id: null } : p) : lista;
+  const mesmoNome = base.find(p => !p.usuario_id && p.tipo === 'professor_aee' && p.escola_id === u.escola_id && normalizarNome(p.nome) === normalizarNome(u.nome));
+  if (mesmoNome) return base.map(p => p.id === mesmoNome.id ? { ...p, usuario_id: u.id, email: u.email, ativo: true } : p);
+  const novo: Profissional = {
+    id: generateUUID(),
+    escola_id: u.escola_id,
+    nome: u.nome,
+    tipo: 'professor_aee',
+    email: u.email,
+    usuario_id: u.id,
+    ativo: true,
+    created_at: new Date().toISOString(),
+  };
+  return [novo, ...base];
+}
+
 export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Todos os dados vêm do Neon (via API autenticada) após o login; nada fica salvo no navegador.
   const [escolasState, setEscolasState] = useState<Escola[]>([]);
@@ -445,8 +474,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         escola_id: escolaAlvo!,
         codigo: dados.codigo || `TUR-${Date.now().toString().slice(-3)}`,
         nome: dados.nome || 'Turma',
-        turno: dados.turno || 'Manhã',
+        turno: dados.turno || 'matutino',
         ano_letivo: dados.ano_letivo || new Date().getFullYear(),
+        serie_ou_etapa: dados.serie_ou_etapa || '',
+        professor_aee_id: dados.professor_aee_id || null,
         created_at: new Date().toISOString(),
       };
       setTurmasState(prev => [nova, ...prev]);
@@ -763,6 +794,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         senha: dados.senha?.trim() || undefined,
       });
       setProfilesState(prev => prev.some(p => p.id === salvo.id) ? prev.map(p => p.id === salvo.id ? salvo : p) : [...prev, salvo]);
+      // Professor(a) de AEE com login: garante o cadastro correspondente em Profissionais da escola,
+      // para que possa ser indicado(a) como professor(a) do aluno e da turma.
+      setProfissionaisState(prev => vincularProfessorAoUsuario(prev, salvo));
       registrarLog(dados.id ? 'ATUALIZACAO_USUARIO' : 'CRIACAO_USUARIO', 'profiles', salvo.id, { nome: salvo.nome, email: salvo.email, papel: salvo.papel });
       return { success: true, id: salvo.id };
     } catch (e: any) {
@@ -795,6 +829,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return { success: false, error: e?.message || 'Não foi possível excluir o usuário.' };
     }
     setProfilesState(prev => prev.filter(p => p.id !== id));
+    setProfissionaisState(prev => prev.some(p => p.usuario_id === id) ? prev.map(p => p.usuario_id === id ? { ...p, usuario_id: null } : p) : prev);
     registrarLog('EXCLUSAO_USUARIO', 'profiles', id, { nome: target.nome, email: target.email, papel: target.papel });
     return { success: true };
   }, [currentUser.id, profilesState, registrarLog]);

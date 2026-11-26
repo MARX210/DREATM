@@ -44,7 +44,7 @@ import {
   Legend,
   CartesianGrid
 } from 'recharts';
-import { exportarAlunosExcel } from '../lib/import/excel';
+import { BotaoExportarLista } from './BotaoExportarLista';
 
 interface DashboardProps {
   onNavegarAlunosComFiltro: (filtro: StatusAtendimento | 'todos') => void;
@@ -428,14 +428,12 @@ export const DashboardView: React.FC<DashboardProps> = ({
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => exportarAlunosExcel(alunosFiltrados, `Estatisticas_AEE_DRE_${municipioFiltro}.xlsx`)}
+          <BotaoExportarLista
+            alunos={alunosFiltrados}
+            titulo={`Relatório AEE ${municipioFiltro === 'todos' ? 'Geral' : municipioFiltro}`}
+            rotulo="Exportar Relatório"
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold shadow-2xs transition-colors min-h-[44px] cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            <span>Exportar Relatório Excel</span>
-          </button>
+          />
         </div>
       </div>
 

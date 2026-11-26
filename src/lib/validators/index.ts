@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const SituacaoDocSchema = z.enum(['com_laudo', 'estudo_de_caso', 'sem_laudo']);
 export const SexoSchema = z.enum(['M', 'F']).optional();
-export const PapelUsuarioSchema = z.enum(['nucleo_diretor', 'nucleo_tecnico', 'diretor_escola', 'secretaria_escola']);
+export const PapelUsuarioSchema = z.enum(['nucleo_diretor', 'nucleo_tecnico', 'diretor_escola', 'secretaria_escola', 'professor_aee']);
 export const StatusPdiSchema = z.enum(['rascunho', 'vigente', 'encerrado']);
 export const StatusOficioSchema = z.enum(['rascunho', 'emitido', 'enviado', 'respondido']);
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../lib/store';
-import { Profile, PapelUsuario, AuditLogItem } from '../types';
+import { Profile, PapelUsuario, AuditLogItem, rotuloPapel } from '../types';
 import { 
   Shield, 
   UserCheck, 
@@ -353,7 +353,7 @@ export const UsuariosView: React.FC = () => {
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${
                         ehNucleo ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'
                       }`}>
-                        {u.papel.replace('_', ' ')}
+                        {rotuloPapel(u.papel)}
                       </span>
 
                       <div className="flex items-center gap-1.5">
@@ -477,7 +477,7 @@ export const UsuariosView: React.FC = () => {
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
                             ehNucleo ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'
                           }`}>
-                            {u.papel.replace('_', ' ')}
+                            {rotuloPapel(u.papel)}
                           </span>
                           <div className="text-[11px] text-slate-500 font-medium mt-1">
                             {u.cargo || 'Servidor SEDUC'}
@@ -843,6 +843,7 @@ export const UsuariosView: React.FC = () => {
                   <option value="nucleo_tecnico">Técnico de Referência DRE (Acesso Regional Total)</option>
                   <option value="diretor_escola">Diretor Escolar (Acesso Restrito à sua Escola)</option>
                   <option value="secretaria_escola">Secretaria Escolar (Acesso Restrito à sua Escola)</option>
+                  <option value="professor_aee">Professor(a) de AEE (Acesso à sua Escola: preenche a documentação dos alunos)</option>
                 </select>
               </div>
 
@@ -866,6 +867,11 @@ export const UsuariosView: React.FC = () => {
                   <p className="text-[11px] text-slate-500 mt-1">
                     O usuário só terá visibilidade dos alunos, laudos e turmas desta escola específica.
                   </p>
+                  {formData.papel === 'professor_aee' && (
+                    <p className="text-[11px] text-purple-700 bg-purple-50 border border-purple-200 rounded-lg p-2 mt-2">
+                      Ao salvar, este(a) professor(a) passa a constar como <b>Professor(a) de AEE</b> da escola e pode ser indicado(a) no cadastro dos alunos e das turmas. Se já existir um profissional com o mesmo nome nessa escola, ele é vinculado a este usuário.
+                    </p>
+                  )}
                 </div>
               )}
 

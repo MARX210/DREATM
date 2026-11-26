@@ -26,7 +26,7 @@ export function gerarHtmlPEI(pei: PEIOfficial): string {
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Plano Educacional Individualizado (PEI) — ${escapeHtml(i.nome || 'Estudante')} — COEES / SEDUC-PA</title>
+  <title>Plano Educacional Individualizado (PEI) — ${escapeHtml(i.nome || 'Estudante')} — DEEI / SEDUC-PA</title>
   <style>
     @page {
       size: A4 portrait;
@@ -240,7 +240,7 @@ export function gerarHtmlPEI(pei: PEIOfficial): string {
     <div class="cabecalho-oficial">
       <div class="governo">Governo do Estado do Pará • Secretaria de Estado de Educação — SEDUC</div>
       <div class="secretaria">Secretaria Adjunta de Educação Básica • Diretoria de Diversidade e Inclusão</div>
-      <div class="coees">Coordenadoria de Educação Especial — COEES • DRE Altamira</div>
+      <div class="coees">Diretoria de Educação Especial Inclusiva — DEEI • DRE Altamira</div>
       <div class="titulo-doc">PLANO EDUCACIONAL INDIVIDUALIZADO — PEI (ANO LETIVO: ${escapeHtml(pei.ano_letivo || new Date().getFullYear())})</div>
     </div>
 

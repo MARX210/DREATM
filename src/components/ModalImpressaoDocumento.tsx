@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Printer, ExternalLink, X, ZoomIn, ZoomOut, Check, FileText } from 'lucide-react';
+import { Printer, ExternalLink, X, ZoomIn, ZoomOut, Check, FileText, Download, ChevronDown, Loader2 } from 'lucide-react';
+import { FORMATOS_DOWNLOAD, FormatoDownload, gerarDocx, gerarDocWord97, gerarHtmlParaDownload, baixarBlob, nomeArquivoSeguro } from '../lib/documentos/exportarDocumento';
 import { registrarListenerImpressao, DocumentoImpressaoEvent, abrirEmNovaJanelaEImprimir } from '../lib/documentos/imprimirDocumento';
 
 export const ModalImpressaoDocumento: React.FC = () => {
   const [documento, setDocumento] = useState<DocumentoImpressaoEvent | null>(null);
   const [zoom, setZoom] = useState<number>(100);
   const [imprimindo, setImprimindo] = useState(false);
+  const [menuFormatos, setMenuFormatos] = useState(false);
+  const [baixando, setBaixando] = useState<FormatoDownload | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -51,6 +55,31 @@ export const ModalImpressaoDocumento: React.FC = () => {
     setTimeout(() => setImprimindo(false), 800);
   };
 
+  const handleBaixar = async (formato: FormatoDownload) => {
+    setMenuFormatos(false);
+    const base = nomeArquivoSeguro(documento.titulo);
+    try {
+      setBaixando(formato);
+      if (formato === 'pdf') {
+        setAviso('Na janela de impressão, em "Destino", escolha "Salvar como PDF" e clique em Salvar.');
+        setTimeout(() => setAviso(null), 9000);
+        handleImprimir();
+      } else if (formato === 'docx') {
+        const blob = await gerarDocx(documento.html, documento.titulo, iframeRef.current?.contentDocument);
+        baixarBlob(blob, `${base}.docx`);
+      } else if (formato === 'doc') {
+        baixarBlob(gerarDocWord97(documento.html, documento.titulo), `${base}.doc`);
+      } else {
+        baixarBlob(gerarHtmlParaDownload(documento.html), `${base}.html`);
+      }
+    } catch (err: any) {
+      console.error('Falha ao exportar documento', err);
+      alert('Não foi possível gerar o arquivo neste formato. Tente outro formato ou use Imprimir.');
+    } finally {
+      setBaixando(null);
+    }
+  };
+
   const handleAbrirNovaAba = () => {
     abrirEmNovaJanelaEImprimir(documento.html, documento.titulo);
   };
@@ -76,14 +105,14 @@ export const ModalImpressaoDocumento: React.FC = () => {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-white truncate">
-                {documento.titulo || 'Documento Oficial COEES / SEDUC-PA'}
+                {documento.titulo || 'Documento Oficial DEEI / SEDUC-PA'}
               </h3>
               <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-950 text-sky-300 border border-sky-800">
                 Padrão A4 Oficial
               </span>
             </div>
             <p className="text-[11px] text-slate-400 truncate">
-              Pronto para envio à impressora física ou gravação como arquivo PDF
+              Imprima ou baixe em PDF, Word (.docx / .doc) ou HTML
             </p>
           </div>
         </div>
@@ -109,6 +138,39 @@ export const ModalImpressaoDocumento: React.FC = () => {
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
+          </div>
+
+          {/* Baixar escolhendo o formato */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuFormatos(v => !v)}
+              disabled={!!baixando}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md transition-colors"
+              title="Escolher o formato do arquivo"
+              aria-haspopup="menu"
+              aria-expanded={menuFormatos}
+            >
+              {baixando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{baixando ? 'Gerando…' : 'Baixar como…'}</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            {menuFormatos && (
+              <div role="menu" className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-10">
+                {FORMATOS_DOWNLOAD.map(f => (
+                  <button
+                    key={f.valor}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleBaixar(f.valor)}
+                    className="w-full text-left px-4 py-2.5 hover:bg-sky-50 border-b border-slate-100 last:border-0"
+                  >
+                    <div className="text-xs font-bold text-slate-900">{f.rotulo}</div>
+                    <div className="text-[11px] text-slate-500 leading-snug">{f.descricao}</div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Botão Nova Aba */}
@@ -145,6 +207,12 @@ export const ModalImpressaoDocumento: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {aviso && (
+        <div className="bg-amber-50 text-amber-900 border-b border-amber-200 px-4 py-2 text-xs font-semibold text-center print:hidden">
+          {aviso}
+        </div>
+      )}
 
       {/* Área de Visualização do Documento (Iframe isolado com zoom) */}
       <div 

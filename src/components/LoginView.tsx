@@ -12,6 +12,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useAppStore } from '../lib/store';
+import { LogoAEEConecta, SimboloAEEConecta } from './LogoAEEConecta';
 
 export const LoginView: React.FC = () => {
   const { login } = useAppStore();
@@ -60,24 +61,11 @@ export const LoginView: React.FC = () => {
 
       {/* Topo institucional */}
       <header className="relative z-10 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
-            <Shield className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black tracking-widest text-emerald-400 uppercase">GOVERNO DO PARÁ</span>
-              <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full">SEDUC-PA</span>
-            </div>
-            <h1 className="text-sm font-bold text-white leading-none mt-0.5">
-              DRE Altamira · Sistema Regional de AEE
-            </h1>
-          </div>
-        </div>
+        <LogoAEEConecta tema="escuro" tamanho="sm" />
 
         <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-400">
           <Building2 className="w-3.5 h-3.5 text-sky-400" />
-          <span>Diretoria Regional de Ensino da Transamazônica</span>
+          <span>Gestão do Atendimento Educacional Especializado</span>
         </div>
       </header>
 
@@ -87,8 +75,8 @@ export const LoginView: React.FC = () => {
           <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
             {/* Cabeçalho do formulário */}
             <div className="text-center mb-6">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-emerald-600 text-white shadow-lg shadow-sky-500/25 mb-3">
-                <Lock className="w-6 h-6" />
+              <div className="flex justify-center mb-3">
+                <SimboloAEEConecta className="w-14 h-14 drop-shadow-lg" />
               </div>
               
               <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-sky-400 mb-1">
@@ -100,7 +88,7 @@ export const LoginView: React.FC = () => {
                 Entrar com Credenciais
               </h2>
               <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-                Digite seu e-mail institucional e sua senha cadastrada pelo Núcleo da DRE Altamira.
+                Digite seu e-mail e a senha cadastrada pelo administrador do sistema.
               </p>
             </div>
 
@@ -121,7 +109,7 @@ export const LoginView: React.FC = () => {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  E-mail Institucional (@seduc.pa.gov.br)
+                  E-mail
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -132,7 +120,7 @@ export const LoginView: React.FC = () => {
                     autoFocus
                     value={emailOuNome}
                     onChange={(e) => setEmailOuNome(e.target.value)}
-                    placeholder="nome.sobrenome@seduc.pa.gov.br"
+                    placeholder="seu.email@exemplo.com"
                     className="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-10 pr-3 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors"
                   />
                 </div>
@@ -185,7 +173,7 @@ export const LoginView: React.FC = () => {
             <div className="mt-6 pt-5 border-t border-slate-700/60 flex flex-col gap-3 text-center text-xs text-slate-400">
               <div className="flex items-center justify-center gap-1.5 text-slate-300 font-semibold">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>Portal Corporativo · SEDUC-PA & DRE Altamira</span>
+                <span>AEE Conecta · Ambiente seguro</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-relaxed max-w-sm mx-auto">
                 Acesso exclusivo para gestores escolares, professores de AEE e equipe técnica da Educação Especial.
@@ -193,7 +181,7 @@ export const LoginView: React.FC = () => {
               
               <div className="pt-2 text-[10px] text-slate-500">
                 <span>Primeiro acesso ou redefinição de senha? </span>
-                <span className="text-sky-400 font-medium">Contate o Núcleo de Educação Especial da DRE.</span>
+                <span className="text-sky-400 font-medium">Contate o administrador do sistema na sua regional.</span>
               </div>
             </div>
           </div>
@@ -202,7 +190,7 @@ export const LoginView: React.FC = () => {
 
       {/* Rodapé institucional */}
       <footer className="relative z-10 border-t border-slate-800/80 bg-slate-900/80 px-4 py-3 text-center text-xs text-slate-500">
-        Secretaria de Estado de Educação do Pará (SEDUC-PA) · Diretoria Regional de Ensino (DRE Altamira) · Atendimento Educacional Especializado (AEE)
+        AEE Conecta · Gestão do Atendimento Educacional Especializado · © {new Date().getFullYear()} MV_NEXUS
       </footer>
     </div>
   );

@@ -41,7 +41,7 @@ export function gerarHtmlEstudoDeCaso(estudo: EstudoDeCaso): string {
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Estudo de Caso — ${escapeHtml(i.nome || 'Estudante')} — COEES / SEDUC-PA</title>
+  <title>Estudo de Caso — ${escapeHtml(i.nome || 'Estudante')} — DEEI / SEDUC-PA</title>
   <style>
     @page {
       size: A4 portrait;
@@ -294,7 +294,7 @@ export function gerarHtmlEstudoDeCaso(estudo: EstudoDeCaso): string {
   <!-- Barra Superior de Ações (Oculta na Impressão) -->
   <div class="btn-bar no-print">
     <div class="btn-bar-title">
-      Estudo de Caso Oficial — ${escapeHtml(i.nome || 'Estudante')} (COEES / SEDUC-PA)
+      Estudo de Caso Oficial — ${escapeHtml(i.nome || 'Estudante')} (DEEI / SEDUC-PA)
     </div>
     <div class="btn-group">
       <button class="btn btn-primary" onclick="window.print()">
@@ -312,7 +312,7 @@ export function gerarHtmlEstudoDeCaso(estudo: EstudoDeCaso): string {
     <div class="cabecalho-oficial">
       <div class="governo">Governo do Estado do Pará • Secretaria de Estado de Educação — SEDUC</div>
       <div class="secretaria">Secretaria Adjunta de Educação Básica • Diretoria de Diversidade e Inclusão</div>
-      <div class="coees">Coordenadoria de Educação Especial — COEES • DRE Altamira</div>
+      <div class="coees">Diretoria de Educação Especial Inclusiva — DEEI • DRE Altamira</div>
       <div class="titulo-doc">ESTUDO DE CASO — AVALIAÇÃO INICIAL E ENCAMINHAMENTO</div>
     </div>
 
@@ -677,7 +677,7 @@ export function gerarHtmlEstudoDeCaso(estudo: EstudoDeCaso): string {
     <div class="secao-bloco evitar-quebra">
       <div class="secao-titulo">10. Considerações Finais e Validação Oficial</div>
       <div style="border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 8pt; line-height: 1.4; margin-bottom: 12px; min-height: 45px;">
-        ${escapeHtml(conf.texto || 'O presente Estudo de Caso foi elaborado em conformidade com as diretrizes da Coordenadoria de Educação Especial (COEES/SEDUC-PA), respaldando o direito do educando ao pleno acesso, permanência e aprendizagem na Educação Básica.')}
+        ${escapeHtml(conf.texto || 'O presente Estudo de Caso foi elaborado em conformidade com as diretrizes da Diretoria de Educação Especial Inclusiva (DEEI/SEDUC-PA), respaldando o direito do educando ao pleno acesso, permanência e aprendizagem na Educação Básica.')}
       </div>
 
       <div style="text-align: right; font-size: 8pt; margin-bottom: 20px;">
@@ -692,7 +692,7 @@ export function gerarHtmlEstudoDeCaso(estudo: EstudoDeCaso): string {
         </div>
         <div class="linha-assinatura">
           <strong>Coordenação Pedagógica</strong>
-          Unidade Escolar / COEES Regional
+          Unidade Escolar / DEEI Regional
         </div>
         <div class="linha-assinatura">
           <strong>Direção da Unidade Escolar</strong>

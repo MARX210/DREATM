@@ -1,6 +1,6 @@
 {
-  "name": "Gestão de Educação Especial - SEDUC-PA (DRE Altamira)",
-  "description": "Sistema do Núcleo de Educação Especial da DRE Altamira / SEDUC-PA para acompanhamento do AEE, semáforo de atendimento, gestão de PDI, geração de ofícios e controle por escola.",
+  "name": "AEE Conecta — Gestão do Atendimento Educacional Especializado",
+  "description": "AEE Conecta (MV_NEXUS): acompanhamento do AEE, semáforo de atendimento, PDI, PEI, estudos de caso, documentos dos alunos e ofícios, com acesso por escola.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -44,11 +44,12 @@ Selo extra: **"PDI Pendente"** exibido quando o aluno com laudo ou estudo de cas
   - Emissão, edição e exportação de Ofícios à SEDUC/PA;
   - Importação de planilhas de carga inicial / atualização;
   - Gestão e auditoria de usuários.
-- **Equipe da Escola (`diretor_escola`, `secretaria_escola`)**:
+- **Equipe da Escola (`diretor_escola`, `secretaria_escola`, `professor_aee`)**:
   - Escopo estritamente restrito à sua própria escola (`escola_id`);
   - Inclusão, alteração e acompanhamento exclusivo de seus alunos, turmas, profissionais, PDIs e documentos;
   - Dashboard e relatórios mostram apenas números da sua escola (sem ranking ou comparativos inter-escolares);
   - Não possuem acesso ao gerador de ofícios nem à gestão de usuários de outras unidades.
+- **Professor(a) de AEE (`professor_aee`)**: usuário da escola onde trabalha, com e-mail e senha próprios, para preencher a documentação dos alunos (laudos, estudo de caso, PAEE, PEI, PDI). Ao ser cadastrado pelo Núcleo, o sistema cria (ou vincula, se já existir com o mesmo nome na escola) o seu registro em Profissionais, permitindo indicá-lo(a) como Professor(a) de AEE do aluno e da turma.
 
 ---
 
