@@ -92,7 +92,7 @@
   table.tabela-cartoes td:last-child { border-bottom: 0 !important; }
   table.tabela-cartoes td::before {
     content: attr(data-label); grid-column: 1; grid-row: 1 / span 4; text-align: left;
-    font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #64748b; padding-top: 2px;
+    font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #64748b; padding-top: 2px; overflow-wrap: normal; word-break: normal; hyphens: auto;
   }
   table.tabela-cartoes td > * { grid-column: 2; justify-self: end; max-width: 100%; min-width: 0; text-align: right; }
   table.tabela-cartoes td[data-label=""], table.tabela-cartoes td[colspan] { grid-template-columns: minmax(0, 1fr); }
@@ -106,7 +106,10 @@
   table.tabela-cartoes td .truncate { white-space: normal; max-width: 100%; }
   table.tabela-cartoes td [class*="max-w-"] { max-width: 100%; }
   /* o contêiner de rolagem horizontal deixa de ser necessário */
-  .overflow-x-auto:has(> table.tabela-cartoes) { overflow-x: visible !important; }
+  /* o contêiner de rolagem deixa de ser necessário: os cartões crescem para baixo, sem altura fixa
+     (no iPhone a altura fixa fazia os cartões vazarem por cima dos botões e do rodapé) */
+  .overflow-x-auto:has(> table.tabela-cartoes) { overflow: visible !important; max-height: none !important; border: 0 !important; }
+  .overflow-x-auto:has(> table.tabela-cartoes) > table.tabela-cartoes > tbody { padding: 0; }
 }
 
 @media (min-width: 640px) and (max-width: 1023px) {

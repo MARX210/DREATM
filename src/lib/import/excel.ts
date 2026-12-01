@@ -145,7 +145,7 @@ export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
   // campos mais específicos primeiro, para não "roubarem" colunas uns dos outros
   const necessita_professor = achar(['necessita prof aee', 'necessita professor aee', 'necessita aee', 'precisa aee', 'precisa professor', 'necessita professor']);
   const necessita_acompanhante = achar(['necessita acomp', 'necessita acompanhante', 'precisa acompanhante', 'necessita cuidador', 'precisa cuidador']);
-  const contrato_acompanhante = achar(['tem acompanhante', 'tem acomp', 'contrato acompanhante', 'contrato acomp', 'contrato']);
+  const contrato_acompanhante = achar(['tem acompanhante', 'tem acomp', 'tem acomp*', 'contrato acompanhante', 'contrato acomp', 'contrato']);
   const professor_aee = achar(['professor a de aee', 'professor de aee', 'professor aee', 'prof aee', 'docente aee', 'professor'], NEG);
   const acompanhante = achar(['acompanhante', 'cuidador', 'mediador'], NEG);
   const data_nascimento = achar(['data de nascimento', 'data nascimento', 'data nasc', 'dt nasc', 'nascimento', 'nasc*', 'd n']);

@@ -4,7 +4,6 @@ import {
   parseExcelFile, 
   detectarMapeamentoAutomatico, 
   validarLinha, 
-  baixarPlanilhaModelo, 
   ColumnMapping, 
   ParsedRow 
 } from '../lib/import/excel';
@@ -23,10 +22,18 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import * as XLSX from 'xlsx';
-import { ACCEPT_IMPORTACAO, DESCRICAO_IMPORTACAO } from '../lib/import/lerArquivoImportacao';
+import { ACCEPT_IMPORTACAO, DESCRICAO_IMPORTACAO, TEXTO_LIMITES_IMPORTACAO } from '../lib/import/lerArquivoImportacao';
+import { baixarModelo, FORMATOS_MODELO, FormatoModelo } from '../lib/import/modelos';
 
 export const ImportarView: React.FC = () => {
   const { escolas, turmas, importarAlunosEmLote } = useAppStore();
+  const [gerandoModelo, setGerandoModelo] = useState<FormatoModelo | null>(null);
+  const handleBaixarModelo = async (formato: FormatoModelo) => {
+    setGerandoModelo(formato);
+    try { await baixarModelo(formato); }
+    catch { alert('Não foi possível gerar o modelo agora. Tente de novo.'); }
+    finally { setGerandoModelo(null); }
+  };
 
   const [passo, setPasso] = useState<1 | 2 | 3 | 4>(1);
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -146,7 +153,7 @@ export const ImportarView: React.FC = () => {
   return (
     <div id="importar-view" className="space-y-6 pb-12 max-w-5xl mx-auto">
       {/* Topo */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -161,14 +168,26 @@ export const ImportarView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={baixarPlanilhaModelo}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors"
-        >
-          <Download className="w-4 h-4 text-emerald-600" />
-          Baixar Planilha Modelo (.xlsx)
-        </button>
+        <div id="baixar-modelo" className="w-full lg:w-auto">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1.5">
+            <Download className="w-4 h-4 text-emerald-600" />
+            Baixar modelo da lista
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {FORMATOS_MODELO.map(m => (
+              <button
+                key={m.formato}
+                type="button"
+                disabled={gerandoModelo !== null}
+                onClick={() => handleBaixarModelo(m.formato)}
+                className="flex flex-col items-start px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-60 text-left shadow-2xs transition-colors min-w-0"
+              >
+                <span className="text-xs font-bold text-slate-800">{gerandoModelo === m.formato ? 'Gerando…' : m.rotulo}</span>
+                <span className="text-[10px] text-slate-500 leading-tight">{m.detalhe}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Indicador de Passos */}
@@ -206,14 +225,17 @@ export const ImportarView: React.FC = () => {
             <p className="text-xs text-slate-500 mt-1 max-w-lg mx-auto">
               Formatos aceitos: {DESCRICAO_IMPORTACAO}.
             </p>
+            <p className="text-xs font-semibold text-slate-700 mt-2 max-w-lg mx-auto">
+              {TEXTO_LIMITES_IMPORTACAO}
+            </p>
             <p className="text-[11px] text-slate-400 mt-1 max-w-lg mx-auto">
-              Em documentos, a lista precisa estar dentro de uma tabela. A linha de títulos é encontrada automaticamente, mesmo com título ou logo acima.
+              Em documentos e PDF, a lista precisa estar em tabela. A linha de títulos é encontrada automaticamente, mesmo com título ou logo acima. PDF escaneado (foto) não pode ser lido.
             </p>
           </div>
 
           <label className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-md cursor-pointer transition-colors">
             <FileSpreadsheet className="w-4 h-4" />
-            Localizar Arquivo no Computador
+            Escolher arquivo
             <input
               type="file"
               accept={ACCEPT_IMPORTACAO}
@@ -233,7 +255,7 @@ export const ImportarView: React.FC = () => {
 
       {/* PASSO 2: MAPEAMENTO DE COLUNAS */}
       {passo === 2 && (
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-slate-900">Mapeamento de Colunas</h2>
@@ -314,7 +336,7 @@ export const ImportarView: React.FC = () => {
 
       {/* PASSO 3: PRÉVIA E VALIDAÇÃO */}
       {passo === 3 && (
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">Relatório de Consistência e Prévia</h2>
@@ -370,19 +392,19 @@ export const ImportarView: React.FC = () => {
             <table className="tabela-cartoes w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-200">
                 <tr className="text-slate-600 font-bold uppercase text-[10px]">
-                  <th className="p-2.5">Linha</th>
                   <th className="p-2.5">Status</th>
                   <th className="p-2.5">Estudante</th>
                   <th className="p-2.5">Escola</th>
                   <th className="p-2.5">CID</th>
-                  <th className="p-2.5">Erros / Inconsistências</th>
+                  <th className="p-2.5">Verificação</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {linhasValidadas.slice(0, 50).map((r, i) => (
                   <tr key={i} className={!r.valida ? 'bg-red-50/30' : r.warnings.length > 0 ? 'bg-amber-50/20' : ''}>
-                    <td className="p-2.5 font-mono text-slate-500">{i + 1}</td>
                     <td className="p-2.5">
+                      <span className="inline-flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] text-slate-400">linha {i + 1}</span>
                       {r.valida ? (
                         <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
                           OK
@@ -392,6 +414,7 @@ export const ImportarView: React.FC = () => {
                           Erro
                         </span>
                       )}
+                      </span>
                     </td>
                     <td className="p-2.5 font-bold text-slate-900">{r.normalized.nome || '-'}</td>
                     <td className="p-2.5 text-slate-700">{r.normalized.escola_nome || '-'}</td>
@@ -413,11 +436,11 @@ export const ImportarView: React.FC = () => {
             </table>
           </div>
 
-          <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+          <div className="sticky bottom-0 z-10 -mx-4 sm:mx-0 px-4 sm:px-0 py-3 sm:pb-0 bg-white flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-200 shadow-[0_-6px_12px_-8px_rgb(15_23_42/0.25)] sm:shadow-none">
             <button
               type="button"
               onClick={() => setPasso(2)}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Ajustar Mapeamento
@@ -427,10 +450,10 @@ export const ImportarView: React.FC = () => {
               type="button"
               disabled={totalValidas === 0 || importando}
               onClick={handleConfirmarImportacao}
-              className="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-bold shadow-md flex items-center gap-2 transition-colors"
+              className="px-6 py-3 sm:py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-sm sm:text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-colors"
             >
               <Check className="w-4 h-4" />
-              {importando ? 'Gravando no Sistema...' : `Efetivar Importação de ${totalValidas} Estudantes`}
+              {importando ? 'Gravando no Sistema...' : `Importar ${totalValidas} ${totalValidas === 1 ? 'estudante' : 'estudantes'}`}
             </button>
           </div>
         </div>

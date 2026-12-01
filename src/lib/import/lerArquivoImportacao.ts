@@ -4,13 +4,18 @@
  *
  *  - Planilhas: Excel (.xlsx .xlsm .xlsb .xls), LibreOffice/BrOffice (.ods .fods), Numbers, XML do Excel
  *  - Texto: CSV / TXT / TSV (separador ; , TAB ou | detectado; acentos em UTF-8 ou no padrão do Windows)
- *  - Tabelas em documentos: Word (.docx), LibreOffice Writer (.odt) e página web (.html / .htm)
+ *  - Tabelas em documentos: Word (.docx), LibreOffice Writer (.odt), página web (.html / .htm) e PDF com texto
  */
 import * as XLSX from 'xlsx';
 
-export const EXTENSOES_IMPORTACAO = ['xlsx', 'xlsm', 'xlsb', 'xls', 'ods', 'fods', 'numbers', 'xml', 'csv', 'tsv', 'txt', 'html', 'htm', 'docx', 'odt'] as const;
+export const EXTENSOES_IMPORTACAO = ['xlsx', 'xlsm', 'xlsb', 'xls', 'ods', 'fods', 'numbers', 'xml', 'csv', 'tsv', 'txt', 'html', 'htm', 'docx', 'odt', 'pdf'] as const;
 export const ACCEPT_IMPORTACAO = EXTENSOES_IMPORTACAO.map(e => `.${e}`).join(',');
-export const DESCRICAO_IMPORTACAO = 'Excel (.xlsx, .xls, .xlsm, .xlsb), LibreOffice (.ods), CSV/TXT, Numbers, página web (.html) e tabelas em documentos Word (.docx) ou LibreOffice (.odt)';
+export const DESCRICAO_IMPORTACAO = 'Excel (.xlsx, .xls, .xlsm, .xlsb), LibreOffice (.ods), CSV/TXT, Numbers, página web (.html) e tabelas em documentos Word (.docx), LibreOffice (.odt) ou PDF';
+
+/** Limites da importação (o arquivo é lido no próprio aparelho, sem envio ao servidor). */
+export const LIMITE_IMPORTACAO_MB = 20;
+export const LIMITE_PAGINAS_PDF = 80;
+export const TEXTO_LIMITES_IMPORTACAO = `Tamanho máximo: ${LIMITE_IMPORTACAO_MB} MB por arquivo · PDF com até ${LIMITE_PAGINAS_PDF} páginas · até 5.000 alunos por vez.`;
 
 type Celula = string | number | boolean | Date | null | undefined;
 export interface ResultadoLeitura { sheetNames: string[]; rows: Record<string, any>[]; origem: string }
@@ -153,19 +158,25 @@ export function matrizParaLinhas(matriz: Celula[][]): Record<string, any>[] {
 
 export async function lerArquivoImportacao(file: File): Promise<ResultadoLeitura> {
   const ext = extensao(file.name);
+  if (file.size > LIMITE_IMPORTACAO_MB * 1024 * 1024) {
+    throw new Error(`O arquivo tem ${(file.size / 1024 / 1024).toFixed(1)} MB e o limite é ${LIMITE_IMPORTACAO_MB} MB. Salve só a aba/tabela com os alunos ou divida a lista em partes.`);
+  }
   let bytes: Uint8Array;
   try { bytes = new Uint8Array(await file.arrayBuffer()); }
   catch { throw new Error('Não foi possível ler o arquivo. Feche-o se estiver aberto em outro programa e tente de novo.'); }
   if (!bytes.length) throw new Error('O arquivo está vazio.');
 
-  if (ext === 'pdf') throw new Error('PDF não pode ser importado porque não guarda a tabela de forma legível. Abra a lista no Excel/Word e salve como .xlsx, .csv ou .docx.');
   if (ext === 'doc') throw new Error('Arquivo do Word antigo (.doc): abra no Word e use "Salvar como" → Documento do Word (.docx), ou copie a tabela para o Excel.');
 
   let matriz: Celula[][];
   let sheetNames: string[] = [];
   let origem = 'planilha';
 
-  if (ext === 'docx') { matriz = maiorTabela(tabelasDocx(bytes)); origem = 'tabela do documento Word'; }
+  if (ext === 'pdf') {
+    const { tabelaDoPdf } = await import('./lerPdf');
+    matriz = await tabelaDoPdf(bytes); origem = 'tabela do PDF';
+  }
+  else if (ext === 'docx') { matriz = maiorTabela(tabelasDocx(bytes)); origem = 'tabela do documento Word'; }
   else if (ext === 'odt') { matriz = maiorTabela(tabelasOdt(bytes)); origem = 'tabela do documento LibreOffice'; }
   else if (ext === 'html' || ext === 'htm') { matriz = maiorTabela(tabelasHtml(bytes)); origem = 'tabela da página'; }
   else if (ext === 'csv' || ext === 'txt' || ext === 'tsv') { matriz = matrizDeTexto(bytes); origem = 'arquivo de texto'; }
@@ -179,9 +190,11 @@ export async function lerArquivoImportacao(file: File): Promise<ResultadoLeitura
   }
 
   if (!matriz.length) {
-    throw new Error(ext === 'docx' || ext === 'odt' || ext === 'html' || ext === 'htm'
+    throw new Error(ext === 'docx' || ext === 'odt' || ext === 'pdf' || ext === 'html' || ext === 'htm'
       ? 'Nenhuma tabela foi encontrada no documento. A lista de alunos precisa estar dentro de uma tabela.'
       : 'Nenhum dado foi encontrado no arquivo.');
   }
-  return { sheetNames, rows: matrizParaLinhas(matriz), origem };
+  const rows = matrizParaLinhas(matriz);
+  if (rows.length > 5000) throw new Error(`A lista tem ${rows.length} linhas; o limite é 5.000 alunos por importação. Divida a lista em partes.`);
+  return { sheetNames, rows, origem };
 }
