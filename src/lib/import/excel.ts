@@ -145,7 +145,7 @@ export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
   // campos mais específicos primeiro, para não "roubarem" colunas uns dos outros
   const necessita_professor = achar(['necessita prof aee', 'necessita professor aee', 'necessita aee', 'precisa aee', 'precisa professor', 'necessita professor']);
   const necessita_acompanhante = achar(['necessita acomp', 'necessita acompanhante', 'precisa acompanhante', 'necessita cuidador', 'precisa cuidador']);
-  const contrato_acompanhante = achar(['contrato acompanhante', 'contrato acomp', 'contrato']);
+  const contrato_acompanhante = achar(['tem acompanhante', 'tem acomp', 'contrato acompanhante', 'contrato acomp', 'contrato']);
   const professor_aee = achar(['professor a de aee', 'professor de aee', 'professor aee', 'prof aee', 'docente aee', 'professor'], NEG);
   const acompanhante = achar(['acompanhante', 'cuidador', 'mediador'], NEG);
   const data_nascimento = achar(['data de nascimento', 'data nascimento', 'data nasc', 'dt nasc', 'nascimento', 'nasc*', 'd n']);
@@ -269,7 +269,7 @@ export function baixarPlanilhaModelo() {
       'Situação Documental': 'Com Laudo',
       'CID': 'F84.0',
       'Nº Processo': 'PROC-2026/0890',
-      'Contrato Acompanhante': 'Sim',
+      'Tem Acompanhante': 'Sim',
       'Necessita Professor AEE': 'Sim',
       'Necessita Acompanhante': 'Sim',
       'Professor AEE': 'Profª. Lúcia dos Anjos Ribeiro',
@@ -289,7 +289,7 @@ export function baixarPlanilhaModelo() {
       'Situação Documental': 'Estudo de Caso',
       'CID': 'F70',
       'Nº Processo': 'PROC-2026/0912',
-      'Contrato Acompanhante': 'Não',
+      'Tem Acompanhante': 'Não',
       'Necessita Professor AEE': 'Sim',
       'Necessita Acompanhante': 'Não',
       'Professor AEE': '',
@@ -309,7 +309,7 @@ export function baixarPlanilhaModelo() {
       'Situação Documental': 'Com Laudo',
       'CID': 'G80',
       'Nº Processo': 'PROC-2025/3310',
-      'Contrato Acompanhante': 'Não',
+      'Tem Acompanhante': 'Não',
       'Necessita Professor AEE': 'Sim',
       'Necessita Acompanhante': 'Sim',
       'Professor AEE': 'Profª. Elenice Pinheiro Farias',
@@ -348,8 +348,7 @@ export function exportarAlunosExcel(alunos: any[], nomeArquivo = 'Alunos_AEE_SED
     'Necessita Acomp.': a.necessita_acompanhante ? 'Sim' : 'Não',
     'Tem Acomp.': a.tem_acompanhante ? 'Sim' : 'Não',
     'Acompanhante': a.acompanhante_nome || '',
-    'Contrato Acomp.': a.contrato_acompanhante ? 'Regular' : 'Pendente/Não',
-    'PDI Pendente': a.pdi_pendente ? 'Sim' : 'Não',
+    'PEI Pendente': a.pei_pendente ? 'Sim' : 'Não',
     'Observações': a.observacoes || '',
   }));
 

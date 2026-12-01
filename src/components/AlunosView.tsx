@@ -46,7 +46,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
   const [alunoSelecionado, setAlunoSelecionado] = useState<AlunoComStatus | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
   const [modoEdicao, setModoEdicao] = useState(false);
-  const [abaInicialModal, setAbaInicialModal] = useState<'dados' | 'atendimento' | 'documentos' | 'pdi'>('dados');
+  const [abaInicialModal, setAbaInicialModal] = useState<'dados' | 'atendimento' | 'documentos' | 'pei'>('dados');
 
   // Estados dos Modais Oficiais DEEI
   const [alunoParaEstudo, setAlunoParaEstudo] = useState<AlunoComStatus | null>(null);
@@ -113,7 +113,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
     setModalAberto(true);
   };
 
-  const handleVisualizar = (aluno: AlunoComStatus, aba: 'dados' | 'atendimento' | 'documentos' | 'pdi' = 'dados') => {
+  const handleVisualizar = (aluno: AlunoComStatus, aba: 'dados' | 'atendimento' | 'documentos' | 'pei' = 'dados') => {
     setAlunoSelecionado(aluno);
     setModoEdicao(false);
     setAbaInicialModal(aba);
@@ -297,7 +297,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
                 <th className="py-3 px-3">Escola / Turma</th>
                 <th className="py-3 px-3">CID / Diagnóstico</th>
                 <th className="py-3 px-3">Profissionais Vinculados</th>
-                <th className="py-3 px-3 text-center">PDI</th>
+                <th className="py-3 px-3 text-center">PEI</th>
                 <th className="py-3 px-3 text-right">Ações</th>
               </tr>
             </thead>
@@ -398,21 +398,23 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
                         </div>
                       </td>
 
-                      {/* Selo PDI */}
+                      {/* Selo PEI */}
                       <td className="py-3 px-3 text-center whitespace-nowrap">
-                        {aluno.pdi_pendente ? (
+                        {aluno.pei_pendente ? (
                           <button
                             type="button"
-                            onClick={() => handleVisualizar(aluno, 'pdi')}
+                            onClick={() => handleVisualizar(aluno, 'pei')}
                             className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
                           >
                             <AlertCircle className="w-3 h-3 text-amber-600" />
                             Pendente
                           </button>
+                        ) : !aluno.pei_vigente ? (
+                          <span className="text-[10px] font-semibold text-slate-400">Não exigido</span>
                         ) : (
                           <button
                             type="button"
-                            onClick={() => handleVisualizar(aluno, 'pdi')}
+                            onClick={() => handleVisualizar(aluno, 'pei')}
                             className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors"
                           >
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />

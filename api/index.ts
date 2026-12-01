@@ -104,6 +104,19 @@ const garantirPapelProfessor = async () => {
   papelProfessorOk = true;
 };
 
+// Professor(a) de AEE: ids dos alunos vinculados ao cadastro dele (null = perfil sem essa restrição).
+const alunosDoProfessor = async (user: any): Promise<{ profs: string[]; alunos: Set<string> } | null> => {
+  if (user.papel !== 'professor_aee') return null;
+  const db = sql();
+  const p: any[] = await db`SELECT id FROM app_records WHERE module='profissionais' AND escola_id=${user.escola_id} AND data->>'usuario_id'=${user.id}`;
+  const profs = p.map(x => String(x.id));
+  const a: any[] = profs.length
+    ? await db`SELECT id FROM app_records WHERE module='alunos' AND escola_id=${user.escola_id} AND data->>'professor_aee_id' = ANY(${profs}::text[])`
+    : [];
+  return { profs, alunos: new Set(a.map(x => String(x.id))) };
+};
+const DOS_ALUNOS = ['pdis', 'estudos_de_caso', 'peis', 'documentos'];
+
 const nucleoAtivosDiretores = async () => Number((await sql()`SELECT count(*)::int AS c FROM app_users WHERE papel='nucleo_diretor' AND ativo=true`)[0].c);
 
 // ---------- handler ----------
@@ -152,7 +165,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ? await sql()`SELECT module,id,data FROM app_records ORDER BY updated_at DESC`
         : await sql()`SELECT module,id,data FROM app_records WHERE module<>'oficios' AND escola_id=${user.escola_id} ORDER BY updated_at DESC`;
       const out: Record<string, any[]> = {}; MODULES.forEach(m => out[m] = []);
-      for (const r of rows) out[r.module].push({ ...r.data, id: r.id });
+      const meus = await alunosDoProfessor(user);
+      for (const r of rows) {
+        if (meus && r.module === 'alunos' && !meus.alunos.has(r.id)) continue;
+        if (meus && DOS_ALUNOS.includes(r.module) && !meus.alunos.has(String(r.data?.aluno_id))) continue;
+        out[r.module].push({ ...r.data, id: r.id });
+      }
       const users: any[] = nucleo ? await sql()`SELECT id,nome,email,cargo,papel,escola_id,ativo,created_at,ultimo_acesso FROM app_users ORDER BY nome` : [user];
       // A trilha de auditoria (LGPD) continua sendo gravada em audit_log, mas não é exibida nem enviada ao navegador.
       const logs: any[] = [];
@@ -172,6 +190,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const deletes: string[] = Array.isArray(body.deletes) ? body.deletes.slice(0, 300).map(String) : [];
       const errors: { id: string; error: string }[] = [];
 
+      const meus = await alunosDoProfessor(user);
+      // registros que já existem no banco: o professor não pode tomar para si o que é de outro
+      const donos = new Map<string, any>();
+      if (meus && (mod === 'alunos' || DOS_ALUNOS.includes(mod))) {
+        const ids = [...upserts.map(o => String(o?.id || '')), ...deletes];
+        const ex: any[] = await sql()`SELECT id,data FROM app_records WHERE module=${mod} AND id = ANY(${ids}::text[])`;
+        ex.forEach(r => donos.set(r.id, r.data));
+      }
+      const permitido = (id: string, o?: any) => {
+        if (!meus) return true;
+        const antigo = donos.get(id);
+        if (mod === 'alunos') return (!antigo || meus.alunos.has(id)) && (!o || meus.profs.includes(String(o.professor_aee_id)));
+        if (DOS_ALUNOS.includes(mod)) return (!antigo || meus.alunos.has(String(antigo.aluno_id))) && (!o || meus.alunos.has(String(o.aluno_id)));
+        return true;
+      };
+
       const prepared: { id: string; escola_id: string | null; data: any }[] = [];
       for (const o of upserts) {
         const id = o && typeof o.id === 'string' ? o.id.slice(0, 80) : '';
@@ -181,6 +215,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (mod === 'escolas' && id !== user.escola_id) { errors.push({ id, error: 'Acesso negado: escola de outra unidade.' }); continue; }
           if (mod !== 'escolas' && escola_id !== user.escola_id) { errors.push({ id, error: 'Acesso negado: você só pode gerenciar registros da sua escola.' }); continue; }
         }
+        if (!permitido(id, o)) { errors.push({ id, error: 'Acesso negado: este aluno não está vinculado a você.' }); continue; }
         prepared.push({ id, escola_id, data: o });
       }
 
@@ -201,6 +236,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
           }
         }
+      }
+      for (let i = deletes.length - 1; i >= 0; i--) {
+        if (!permitido(deletes[i])) { errors.push({ id: deletes[i], error: 'Acesso negado: este aluno não está vinculado a você.' }); deletes.splice(i, 1); }
       }
       if (deletes.length && mod === 'documentos') {
         try {
@@ -234,6 +272,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const aluno: any = (await sql()`SELECT escola_id FROM app_records WHERE module='alunos' AND id=${alunoId}`)[0];
         if (!aluno) return json(res, 404, { error: 'Aluno não encontrado no banco. Aguarde alguns segundos após o cadastro e tente de novo.' });
         if (!nucleo && aluno.escola_id !== user.escola_id) return json(res, 403, { error: 'Acesso negado: aluno de outra escola.' });
+        const meus = await alunosDoProfessor(user);
+        if (meus && !meus.alunos.has(alunoId)) return json(res, 403, { error: 'Acesso negado: este aluno não está vinculado a você.' });
         const buf: Buffer | null = Buffer.isBuffer(req.body) ? req.body : null;
         if (!buf || !buf.length) return json(res, 400, { error: 'Arquivo vazio ou não recebido.' });
         if (buf.length > MAX_ARQUIVO) return json(res, 413, { error: 'Arquivo acima de 4 MB. Reduza ou comprima o PDF e tente novamente.' });
@@ -260,6 +300,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!rec) return json(res, 404, { error: 'Documento não encontrado.' });
         if (!nucleo && rec.escola_id !== user.escola_id) return json(res, 403, { error: 'Acesso negado.' });
         const sp = String(rec.data?.storage_path || '');
+        const meus = await alunosDoProfessor(user);
+        if (meus && (!meus.alunos.has(String(rec.data?.aluno_id)) || !sp.startsWith(`alunos/${rec.escola_id}/${rec.data?.aluno_id}/`))) return json(res, 403, { error: 'Acesso negado: este aluno não está vinculado a você.' });
         // o caminho só vale se estiver dentro da pasta da própria escola do registro (impede apontar para arquivo de outra escola)
         if (!sp.startsWith(`alunos/${rec.escola_id}/`) || sp.includes('..')) return json(res, 404, { error: 'Este documento não tem arquivo armazenado (foi cadastrado só com o nome).' });
         const r = await get(sp, { access: 'private' });

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../lib/store';
-import { AlunoComStatus, Aluno, SituacaoDoc, SexoTipo, TipoDocumento, StatusPDI, TIPOS_DOCUMENTO, rotuloTipoDocumento } from '../types';
+import { AlunoComStatus, Aluno, SituacaoDoc, SexoTipo, TipoDocumento, TIPOS_DOCUMENTO, rotuloTipoDocumento } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { CamposAcompanhante } from './CamposAcompanhante';
 import { AlunoSchema, CidValidator } from '../lib/validators';
 import { imprimirHtml } from '../lib/documentos/imprimirDocumento';
-import { gerarHtmlPDI } from '../lib/documentos/geradorHtmlPDI';
+import { gerarHtmlPEI } from '../lib/documentos/geradorHtmlPEI';
+import { PEIModal } from './PEIModal';
 import { enviarArquivo, abrirDocumento, ACCEPT_ARQUIVOS, DESCRICAO_FORMATOS, formatoDoArquivo, podeVisualizar } from '../lib/api/files';
 import { 
   X, 
@@ -29,7 +30,7 @@ import {
 interface AlunoModalProps {
   aluno: AlunoComStatus | null;
   modoEdicao?: boolean;
-  abaInicial?: 'dados' | 'atendimento' | 'documentos' | 'pdi' | 'oficios';
+  abaInicial?: 'dados' | 'atendimento' | 'documentos' | 'pei' | 'oficios';
   onFechar: () => void;
 }
 
@@ -43,11 +44,10 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     escolas, 
     turmas, 
     profissionais, 
-    pdis, 
+    obterPEI, 
     documentos, 
     oficios, 
     salvarAluno, 
-    salvarPDI, 
     salvarDocumento, 
     excluirDocumento, 
     ehNucleo, 
@@ -55,7 +55,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     currentUser 
   } = useAppStore();
 
-  const [abaAtiva, setAbaAtiva] = useState<'dados' | 'atendimento' | 'documentos' | 'pdi' | 'oficios'>(abaInicial);
+  const [abaAtiva, setAbaAtiva] = useState<'dados' | 'atendimento' | 'documentos' | 'pei' | 'oficios'>(abaInicial);
   const [editando, setEditando] = useState(modoEdicao || !aluno);
   const [salvando, setSalvando] = useState(false);
   const [erroMsg, setErroMsg] = useState<string | null>(null);
@@ -89,34 +89,15 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
   const turmasDisponiveis = turmas.filter(t => t.escola_id === formData.escola_id);
   const professoresDisponiveis = profissionais.filter(p => p.escola_id === formData.escola_id && p.tipo === 'professor_aee');
 
-  // PDIs do Aluno
-  const pdisDoAluno = pdis.filter(p => p.aluno_id === aluno?.id);
-  const pdiVigente = pdisDoAluno.find(p => p.status === 'vigente') || pdisDoAluno[0];
+  // PEI do Aluno
+  const peiDoAluno = aluno ? obterPEI(aluno.id) : undefined;
+  const [peiAberto, setPeiAberto] = useState(false);
 
   // Documentos do Aluno
   const docsDoAluno = documentos.filter(d => d.aluno_id === aluno?.id);
 
   // Ofícios que citam este aluno
   const oficiosDoAluno = oficios.filter(o => o.alunos_ids?.includes(aluno?.id || ''));
-
-  // Estado do Form de PDI
-  const [editandoPdi, setEditandoPdi] = useState(false);
-  const [pdiForm, setPdiForm] = useState({
-    ano_letivo: pdiVigente?.ano_letivo || new Date().getFullYear(),
-    status: (pdiVigente?.status || 'vigente') as StatusPDI,
-    elaborado_por: pdiVigente?.elaborado_por || currentUser.nome,
-    data_elaboracao: pdiVigente?.data_elaboracao || new Date().toISOString().split('T')[0],
-    potencialidades: pdiVigente?.conteudo?.potencialidades || '',
-    dificuldades: pdiVigente?.conteudo?.dificuldades || '',
-    objetivos_gerais: pdiVigente?.conteudo?.objetivos_gerais || '',
-    estrategias_pedagogicas: pdiVigente?.conteudo?.estrategias_pedagogicas || '',
-    recursos_acessibilidade: pdiVigente?.conteudo?.recursos_acessibilidade || '',
-    metas_bimestre_1: pdiVigente?.conteudo?.metas_bimestre_1 || '',
-    metas_bimestre_2: pdiVigente?.conteudo?.metas_bimestre_2 || '',
-    metas_bimestre_3: pdiVigente?.conteudo?.metas_bimestre_3 || '',
-    metas_bimestre_4: pdiVigente?.conteudo?.metas_bimestre_4 || '',
-    avaliacao: pdiVigente?.conteudo?.avaliacao || '',
-  });
 
   // Estado de Upload de Documento
   const [docTitulo, setDocTitulo] = useState('');
@@ -161,39 +142,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     }
   };
 
-  // Manipulador de salvamento de PDI
-  const handleSalvarPDI = async () => {
-    if (!aluno) return;
-    setSalvando(true);
-    const res = await salvarPDI({
-      id: pdiVigente?.id,
-      aluno_id: aluno.id,
-      escola_id: aluno.escola_id,
-      ano_letivo: pdiForm.ano_letivo,
-      status: pdiForm.status,
-      elaborado_por: pdiForm.elaborado_por,
-      data_elaboracao: pdiForm.data_elaboracao,
-      conteudo: {
-        potencialidades: pdiForm.potencialidades,
-        dificuldades: pdiForm.dificuldades,
-        objetivos_gerais: pdiForm.objetivos_gerais,
-        estrategias_pedagogicas: pdiForm.estrategias_pedagogicas,
-        recursos_acessibilidade: pdiForm.recursos_acessibilidade,
-        metas_bimestre_1: pdiForm.metas_bimestre_1,
-        metas_bimestre_2: pdiForm.metas_bimestre_2,
-        metas_bimestre_3: pdiForm.metas_bimestre_3,
-        metas_bimestre_4: pdiForm.metas_bimestre_4,
-        avaliacao: pdiForm.avaliacao,
-      },
-    });
-    setSalvando(false);
-    if (res.success) {
-      setEditandoPdi(false);
-      setSucessoMsg('PDI atualizado com sucesso!');
-      setTimeout(() => setSucessoMsg(null), 3000);
-    }
-  };
-
   // Envio real do arquivo (Blob privado) + registro do documento no banco
   const handleUploadDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!aluno || !e.target.files?.[0]) return;
@@ -224,11 +172,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     }
   };
 
-  const imprimirPdiPDF = () => {
-    if (!aluno) return;
-    const html = gerarHtmlPDI(pdiForm, aluno);
-    imprimirHtml(html, `PDI_${aluno.nome.replace(/\s+/g, '_')}`);
-  };
 
   return (
     <div 
@@ -305,14 +248,14 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
             </button>
             <button
               type="button"
-              id="tab-pdi"
-              onClick={() => setAbaAtiva('pdi')}
+              id="tab-pei"
+              onClick={() => setAbaAtiva('pei')}
               className={`py-3 border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                abaAtiva === 'pdi' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+                abaAtiva === 'pei' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
               <Award className="w-3.5 h-3.5" />
-              PDI (Plano Individual)
+              PEI (Plano Individualizado)
             </button>
             {ehNucleo && (
               <button
@@ -609,9 +552,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     <StatusBadge status={aluno.status_atendimento} tamanho="lg" />
                   </div>
                 </div>
-                <div className="text-right text-xs text-slate-500">
-                  Calculado pela regra da view <strong>vw_alunos_status</strong>
-                </div>
               </div>
 
               {/* Gestão de Necessidades e Vínculo de Profissionais */}
@@ -638,6 +578,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     <select
                       value={formData.professor_aee_id || ''}
                       onChange={(e) => setFormData({ ...formData, professor_aee_id: e.target.value || null })}
+                      disabled={currentUser.papel === 'professor_aee'}
                       className="w-full text-xs rounded-lg border border-slate-200 p-2 bg-slate-50 font-medium text-slate-800 focus:ring-2 focus:ring-sky-500"
                     >
                       <option value="">Nenhum professor vinculado</option>
@@ -701,7 +642,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                   <select
                     value={docTipo}
                     onChange={(e) => setDocTipo(e.target.value as TipoDocumento)}
-                    className="text-xs rounded-lg border border-slate-200 px-3 py-1.5 bg-white font-medium text-slate-700"
+                    className="w-full sm:w-auto max-w-full text-xs rounded-lg border border-slate-200 px-3 py-1.5 bg-white font-medium text-slate-700"
                   >
                     {TIPOS_DOCUMENTO.map(t => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
                   </select>
@@ -711,7 +652,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     value={docTitulo}
                     onChange={(e) => setDocTitulo(e.target.value)}
                     placeholder="Título do documento..."
-                    className="text-xs rounded-lg border border-slate-200 px-3 py-1.5 bg-white w-52"
+                    className="text-xs rounded-lg border border-slate-200 px-3 py-1.5 bg-white w-full sm:w-52"
                   />
 
                   <label className="cursor-pointer px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5">
@@ -741,7 +682,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                   docsDoAluno.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
+                      className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">
@@ -782,7 +723,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => excluirDocumento(doc.id)}
+                          onClick={() => { if (confirm(`Excluir o documento "${doc.titulo}"? Esta ação não pode ser desfeita.`)) excluirDocumento(doc.id); }}
                           className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                           title="Excluir documento"
                         >
@@ -796,189 +737,35 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
             </div>
           )}
 
-          {/* ================= ABA 4: PDI (PLANO DE DESENVOLVIMENTO INDIVIDUAL) ================= */}
-          {abaAtiva === 'pdi' && aluno && (
-            <div className="space-y-5">
-              {/* Header do PDI com Status Vigente / Rascunho / Encerrado */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Plano de Desenvolvimento Individual (PDI) — Ano {pdiForm.ano_letivo}
-                    </h3>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                      pdiForm.status === 'vigente' 
-                        ? 'bg-emerald-100 text-emerald-800' 
-                        : pdiForm.status === 'rascunho'
-                        ? 'bg-slate-200 text-slate-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}>
-                      {pdiForm.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Elaborado por: {pdiForm.elaborado_por || 'Professor de AEE'} em {pdiForm.data_elaboracao}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
+          {/* ================= ABA 4: PEI (PLANO EDUCACIONAL INDIVIDUALIZADO) ================= */}
+          {abaAtiva === 'pei' && aluno && (
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
+              <h3 className="text-sm font-bold text-slate-900">Plano Educacional Individualizado (PEI)</h3>
+              <p className="text-slate-600">
+                {peiDoAluno
+                  ? `PEI ${peiDoAluno.ano_letivo} — situação: ${peiDoAluno.status}. Elaborado em ${peiDoAluno.data_elaboracao?.split('-').reverse().join('/')}.`
+                  : 'Este estudante ainda não tem PEI cadastrado.'}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPeiAberto(true)}
+                  className="min-h-11 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold"
+                >
+                  {peiDoAluno ? 'Abrir / editar PEI' : 'Preencher PEI'}
+                </button>
+                {peiDoAluno && (
                   <button
                     type="button"
-                    onClick={imprimirPdiPDF}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                    onClick={() => imprimirHtml(gerarHtmlPEI(peiDoAluno), `PEI_${aluno.nome.replace(/\s+/g, '_')}`)}
+                    className="min-h-11 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold flex items-center justify-center gap-1.5"
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    Imprimir / Baixar PDI
+                    Imprimir / Baixar PEI
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setEditandoPdi(!editandoPdi)}
-                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors shadow-xs"
-                  >
-                    {editandoPdi ? 'Visualizar' : 'Editar PDI'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Formulário Estruturado do PDI */}
-              <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Ano Letivo</label>
-                    <input
-                      type="number"
-                      disabled={!editandoPdi}
-                      value={pdiForm.ano_letivo}
-                      onChange={(e) => setPdiForm({ ...pdiForm, ano_letivo: parseInt(e.target.value, 10) })}
-                      className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Status do PDI</label>
-                    <select
-                      disabled={!editandoPdi}
-                      value={pdiForm.status}
-                      onChange={(e) => setPdiForm({ ...pdiForm, status: e.target.value as StatusPDI })}
-                      className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 font-semibold"
-                    >
-                      <option value="vigente">Vigente (Plano Ativo)</option>
-                      <option value="rascunho">Rascunho</option>
-                      <option value="encerrado">Encerrado / Histórico</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Data de Elaboração</label>
-                    <input
-                      type="date"
-                      disabled={!editandoPdi}
-                      value={pdiForm.data_elaboracao}
-                      onChange={(e) => setPdiForm({ ...pdiForm, data_elaboracao: e.target.value })}
-                      className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">1. Potencialidades e Habilidades do Estudante</label>
-                  <textarea
-                    rows={2}
-                    disabled={!editandoPdi}
-                    value={pdiForm.potencialidades}
-                    onChange={(e) => setPdiForm({ ...pdiForm, potencialidades: e.target.value })}
-                    placeholder="Interesses, aptidões, recursos cognitivos e manifestações positivas..."
-                    className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">2. Dificuldades e Barreiras de Acesso</label>
-                  <textarea
-                    rows={2}
-                    disabled={!editandoPdi}
-                    value={pdiForm.dificuldades}
-                    onChange={(e) => setPdiForm({ ...pdiForm, dificuldades: e.target.value })}
-                    placeholder="Barreiras comunicacionais, pedagógicas, atitudinais ou sensoriais..."
-                    className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">3. Objetivos Gerais e Específicos do AEE</label>
-                  <textarea
-                    rows={2}
-                    disabled={!editandoPdi}
-                    value={pdiForm.objetivos_gerais}
-                    onChange={(e) => setPdiForm({ ...pdiForm, objetivos_gerais: e.target.value })}
-                    placeholder="Metas educacionais a serem alcançadas ao longo do ano letivo..."
-                    className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">4. Estratégias Pedagógicas e Recursos de Acessibilidade</label>
-                  <textarea
-                    rows={2}
-                    disabled={!editandoPdi}
-                    value={pdiForm.estrategias_pedagogicas}
-                    onChange={(e) => setPdiForm({ ...pdiForm, estrategias_pedagogicas: e.target.value })}
-                    placeholder="Tecnologias assistivas, adaptações curriculares, apoio de acompanhante..."
-                    className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Metas para o 1º Semestre</label>
-                    <textarea
-                      rows={2}
-                      disabled={!editandoPdi}
-                      value={pdiForm.metas_bimestre_1}
-                      onChange={(e) => setPdiForm({ ...pdiForm, metas_bimestre_1: e.target.value })}
-                      className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Metas para o 2º Semestre</label>
-                    <textarea
-                      rows={2}
-                      disabled={!editandoPdi}
-                      value={pdiForm.metas_bimestre_2}
-                      onChange={(e) => setPdiForm({ ...pdiForm, metas_bimestre_2: e.target.value })}
-                      className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Avaliação e Parecer Descritivo do Processo</label>
-                  <textarea
-                    rows={2}
-                    disabled={!editandoPdi}
-                    value={pdiForm.avaliacao}
-                    onChange={(e) => setPdiForm({ ...pdiForm, avaliacao: e.target.value })}
-                    placeholder="Registro dos avanços, readequações do plano e parecer final..."
-                    className="w-full rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100"
-                  />
-                </div>
-
-                {editandoPdi && (
-                  <div className="pt-3 border-t border-slate-200 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={handleSalvarPDI}
-                      disabled={salvando}
-                      className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors flex items-center gap-1.5"
-                    >
-                      <Check className="w-4 h-4" />
-                      Gravar PDI
-                    </button>
-                  </div>
                 )}
               </div>
+              {peiAberto && <PEIModal aluno={aluno} isOpen onClose={() => setPeiAberto(false)} />}
             </div>
           )}
 

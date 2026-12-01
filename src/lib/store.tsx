@@ -14,7 +14,7 @@ import {
   EstudoDeCaso,
   PEIOfficial
 } from '../types';
-import { calcularStatusAtendimento, calcularPdiPendente, calcularIdade, temAcompanhante } from './status';
+import { calcularStatusAtendimento, calcularPeiPendente, temPeiVigente, calcularIdade, temAcompanhante } from './status';
 import {
   fetchBootstrap,
   dbInsertAuditLog,
@@ -64,6 +64,7 @@ interface AppStoreContextType {
   inativarAluno: (id: string) => Promise<{ success: boolean; error?: string }>;
   salvarEscola: (dados: Partial<Escola>) => Promise<{ success: boolean; id?: string; error?: string }>;
   inativarEscola: (id: string) => Promise<{ success: boolean; error?: string }>;
+  excluirEscola: (id: string) => Promise<{ success: boolean; error?: string }>;
   salvarTurma: (dados: Partial<Turma>) => Promise<{ success: boolean; id?: string; error?: string }>;
   excluirTurma: (id: string) => Promise<{ success: boolean; error?: string }>;
   salvarProfissional: (dados: Partial<Profissional>) => Promise<{ success: boolean; id?: string; error?: string }>;
@@ -84,12 +85,6 @@ interface AppStoreContextType {
   alternarStatusUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
   excluirUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
   registrarLog: (acao: string, tabela: string, registroId?: string, detalhes?: Record<string, unknown>) => void;
-  importarLote: (
-    escolasNovas: Partial<Escola>[],
-    turmasNovas: Partial<Turma>[],
-    profissionaisNovos: Partial<Profissional>[],
-    alunosNovos: Partial<Aluno>[]
-  ) => Promise<{ criados: number; atualizados: number; erros: string[] }>;
   importarAlunosEmLote: (linhasValidadas: any[]) => Promise<{ success: boolean; totalImportados: number; error?: string }>;
 
   // Estado da conexão com o banco (Neon)
@@ -202,6 +197,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const ehNucleo = currentUser.papel === 'nucleo_diretor' || currentUser.papel === 'nucleo_tecnico';
   const minhaEscolaId = currentUser.escola_id || null;
 
+  // Professor(a) de AEE enxerga apenas os alunos vinculados ao próprio cadastro (o servidor aplica a mesma regra)
+  const ehProfessor = currentUser.papel === 'professor_aee';
+  const meuProfissionalId = useMemo(
+    () => profissionaisState.find(p => p.usuario_id === currentUser.id)?.id || null,
+    [profissionaisState, currentUser.id],
+  );
+
   const minhaEscola = useMemo(() => {
     if (!minhaEscolaId) return null;
     return escolasState.find(e => e.id === minhaEscolaId) || null;
@@ -271,7 +273,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const alunos = useMemo(() => {
     const baseAlunos = ehNucleo 
       ? alunosState.filter(a => a.ativo)
-      : alunosState.filter(a => a.ativo && a.escola_id === minhaEscolaId);
+      : alunosState.filter(a => a.ativo && a.escola_id === minhaEscolaId
+          && (!ehProfessor || (meuProfissionalId !== null && a.professor_aee_id === meuProfissionalId)));
 
     const escolaMap = new Map(escolasState.map(e => [e.id, e.nome]));
     const escolaMuniMap = new Map(escolasState.map(e => [e.id, e.municipio]));
@@ -280,7 +283,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     return baseAlunos.map(a => {
       const status_atendimento = calcularStatusAtendimento(a);
-      const pdi_pendente = calcularPdiPendente(a, pdisState);
+      const pei_pendente = calcularPeiPendente(a, peisState);
       const idade_calculada = calcularIdade(a.data_nascimento, a.idade_informada);
 
       return {
@@ -288,7 +291,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         tem_professor: Boolean(a.professor_aee_id),
         tem_acompanhante: temAcompanhante(a),
         status_atendimento,
-        pdi_pendente,
+        pei_pendente,
+        pei_vigente: temPeiVigente(a.id, peisState),
         escola_nome: escolaMap.get(a.escola_id) || 'Escola não identificada',
         escola_municipio: escolaMuniMap.get(a.escola_id) || 'Altamira',
         turma_nome: a.turma_id ? turmaMap.get(a.turma_id) || 'Sem Turma' : 'Sem Turma',
@@ -297,7 +301,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         idade_calculada,
       };
     });
-  }, [alunosState, ehNucleo, minhaEscolaId, escolasState, turmasState, profissionaisState, pdisState]);
+  }, [alunosState, ehNucleo, minhaEscolaId, escolasState, turmasState, profissionaisState, peisState, ehProfessor, meuProfissionalId]);
 
   // Operações de CRUD
   const salvarAluno = useCallback(async (dados: Partial<Aluno>) => {
@@ -306,6 +310,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const escolaAlvo = dados.escola_id || minhaEscolaId;
       if (!ehNucleo && escolaAlvo !== minhaEscolaId) {
         return { success: false, error: 'Acesso negado: você só pode gerenciar alunos da sua própria escola.' };
+      }
+
+      if (ehProfessor) {
+        if (!meuProfissionalId) return { success: false, error: 'Seu usuário ainda não está vinculado a um cadastro de Professor(a) de AEE. Peça ao Núcleo para salvar o seu usuário novamente.' };
+        dados = { ...dados, professor_aee_id: meuProfissionalId, necessita_professor_aee: true };
       }
 
       const now = new Date().toISOString();
@@ -369,7 +378,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const msg = err instanceof Error ? err.message : 'Erro ao salvar aluno';
       return { success: false, error: msg };
     }
-  }, [ehNucleo, minhaEscolaId, currentUser.id, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, currentUser.id, registrarLog, ehProfessor, meuProfissionalId]);
 
   const inativarAluno = useCallback(async (id: string) => {
     const alvo = alunosState.find(a => a.id === id);
@@ -447,6 +456,20 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     registrarLog('INATIVACAO_ESCOLA', 'escolas', id);
     return { success: true };
   }, [ehNucleo, registrarLog]);
+
+  const excluirEscola = useCallback(async (id: string) => {
+    if (!ehNucleo) return { success: false, error: 'Apenas a equipe do Núcleo pode excluir escolas.' };
+    const qtdAlunos = alunosState.filter(a => a.escola_id === id && a.ativo).length;
+    if (qtdAlunos) return { success: false, error: `Esta escola tem ${qtdAlunos} aluno(s) ativo(s). Transfira ou inative os alunos antes de excluir.` };
+    const qtdUsuarios = profilesState.filter(p => p.escola_id === id).length;
+    if (qtdUsuarios) return { success: false, error: `Existem ${qtdUsuarios} usuário(s) vinculados a esta escola. Exclua ou mude esses usuários antes.` };
+    const nome = escolasState.find(e => e.id === id)?.nome;
+    setTurmasState(prev => prev.filter(t => t.escola_id !== id));
+    setProfissionaisState(prev => prev.filter(p => p.escola_id !== id));
+    setEscolasState(prev => prev.filter(e => e.id !== id));
+    registrarLog('EXCLUSAO_ESCOLA', 'escolas', id, { nome });
+    return { success: true };
+  }, [ehNucleo, alunosState, profilesState, escolasState, registrarLog]);
 
   const salvarTurma = useCallback(async (dados: Partial<Turma>) => {
     const escolaAlvo = dados.escola_id || minhaEscolaId;
@@ -744,7 +767,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         status: dados.status || 'rascunho',
         escola_id: dados.escola_id || null,
         criado_por: currentUser.id,
-        criado_por_nome: `${currentUser.nome} (${currentUser.cargo})`,
+        criado_por_nome: currentUser.cargo ? `${currentUser.nome} (${currentUser.cargo})` : currentUser.nome,
         emitido_em: dados.status === 'emitido' ? now : undefined,
         created_at: now,
         alunos_ids: dados.alunos_ids || [],
@@ -854,164 +877,80 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setTimeout(() => { api('auth/logout', { method: 'POST', body: {} }).catch(() => {}).finally(limparSessaoLocal); }, 150);
   }, [currentUser.id, currentUser.email, registrarLog, limparSessaoLocal]);
 
-  const importarLote = useCallback(async (
-    escolasNovas: Partial<Escola>[],
-    turmasNovas: Partial<Turma>[],
-    profissionaisNovos: Partial<Profissional>[],
-    alunosNovos: Partial<Aluno>[]
-  ) => {
-    if (!ehNucleo) return { criados: 0, atualizados: 0, erros: ['Permissão negada: apenas o Núcleo pode importar planilhas'] };
-
-    let criados = 0;
-    let atualizados = 0;
-    const erros: string[] = [];
-
-    // 1. Upsert Escolas
-    setEscolasState(prev => {
-      const copy = [...prev];
-      for (const e of escolasNovas) {
-        if (!e.codigo || !e.nome) continue;
-        const idx = copy.findIndex(x => x.codigo.toLowerCase() === e.codigo?.toLowerCase());
-        if (idx >= 0) {
-          copy[idx] = { ...copy[idx], ...e };
-        } else {
-          copy.push({
-            id: e.id || generateUUID(),
-            codigo: e.codigo,
-            nome: e.nome,
-            municipio: e.municipio || 'Altamira',
-            diretor_nome: e.diretor_nome,
-            endereco: e.endereco,
-            telefone: e.telefone,
-            email: e.email,
-            ativa: true,
-            created_at: new Date().toISOString(),
-          });
-        }
-      }
-      return copy;
-    });
-
-    // 2. Upsert Turmas
-    setTurmasState(prev => {
-      const copy = [...prev];
-      for (const t of turmasNovas) {
-        if (!t.codigo || !t.escola_id) continue;
-        const idx = copy.findIndex(x => x.codigo.toLowerCase() === t.codigo?.toLowerCase() && x.escola_id === t.escola_id);
-        if (idx >= 0) {
-          copy[idx] = { ...copy[idx], ...t };
-        } else {
-          copy.push({
-            id: t.id || generateUUID(),
-            codigo: t.codigo,
-            nome: t.nome || t.codigo,
-            escola_id: t.escola_id,
-            turno: t.turno || 'Manhã',
-            ano_letivo: t.ano_letivo || new Date().getFullYear(),
-            created_at: new Date().toISOString(),
-          });
-        }
-      }
-      return copy;
-    });
-
-    // 3. Upsert Profissionais
-    setProfissionaisState(prev => {
-      const copy = [...prev];
-      for (const p of profissionaisNovos) {
-        if (!p.nome || !p.escola_id || !p.tipo) continue;
-        const idx = copy.findIndex(x => x.nome.toLowerCase() === p.nome?.toLowerCase() && x.escola_id === p.escola_id);
-        if (idx >= 0) {
-          copy[idx] = { ...copy[idx], ...p };
-        } else {
-          copy.push({
-            id: p.id || generateUUID(),
-            nome: p.nome,
-            escola_id: p.escola_id,
-            tipo: p.tipo,
-            documento_ou_matricula: p.documento_ou_matricula,
-            ativo: true,
-            created_at: new Date().toISOString(),
-          });
-        }
-      }
-      return copy;
-    });
-
-    // 4. Upsert Alunos
-    setAlunosState(prev => {
-      const copy = [...prev];
-      const now = new Date().toISOString();
-      for (const a of alunosNovos) {
-        if (!a.codigo || !a.nome || !a.escola_id) {
-          erros.push(`Linha ignorada: dados obrigatórios ausentes (${a.nome || 'sem nome'})`);
-          continue;
-        }
-
-        const idx = copy.findIndex(x => x.codigo.toLowerCase() === a.codigo?.toLowerCase());
-        if (idx >= 0) {
-          copy[idx] = {
-            ...copy[idx],
-            ...a,
-            updated_by: currentUser.id,
-            updated_at: now,
-          };
-          atualizados++;
-        } else {
-          copy.push({
-            id: a.id || generateUUID(),
-            codigo: a.codigo,
-            nome: a.nome,
-            data_nascimento: a.data_nascimento,
-            idade_informada: a.idade_informada,
-            sexo: a.sexo,
-            endereco: a.endereco,
-            escola_id: a.escola_id,
-            turma_id: a.turma_id || null,
-            ciclo: a.ciclo || 1,
-            serie: a.serie || '',
-            situacao_doc: a.situacao_doc || 'sem_laudo',
-            cid: a.cid || '',
-            numero_processo: a.numero_processo || '',
-            contrato_acompanhante: Boolean(a.contrato_acompanhante),
-            necessita_professor_aee: a.necessita_professor_aee !== undefined ? a.necessita_professor_aee : true,
-            necessita_acompanhante: Boolean(a.necessita_acompanhante),
-            professor_aee_id: a.professor_aee_id || null,
-            acompanhante_id: a.acompanhante_id || null,
-            observacoes: a.observacoes || '',
-            ativo: true,
-            created_by: currentUser.id,
-            updated_by: currentUser.id,
-            created_at: now,
-            updated_at: now,
-          });
-          criados++;
-        }
-      }
-      return copy;
-    });
-
-    registrarLog('IMPORTACAO_EXCEL', 'alunos', undefined, { criados, atualizados, total_erros: erros.length });
-    return { criados, atualizados, erros };
-  }, [ehNucleo, currentUser.id, registrarLog]);
-
   const importarAlunosEmLote = useCallback(async (linhasValidadas: any[]) => {
     if (!ehNucleo) return { success: false, totalImportados: 0, error: 'Apenas o Núcleo pode importar planilhas' };
 
-    const alunosParaInserir: Partial<Aluno>[] = linhasValidadas
-      .filter((r: any) => r.valida)
-      .map((r: any) => ({
-        ...r.normalized,
-        ativo: true,
-      }));
+    const agora = new Date().toISOString();
+    const escolas = [...escolasState];
+    const turmas = [...turmasState];
+    const profs = [...profissionaisState];
+    const alunos = [...alunosState];
+    const mesma = (a?: string, b?: string) => normalizarNome(a || '') === normalizarNome(b || '');
+    let total = 0;
 
-    const res = await importarLote([], [], [], alunosParaInserir);
-    return {
-      success: res.erros.length === 0 || (res.criados + res.atualizados) > 0,
-      totalImportados: res.criados + res.atualizados,
-      error: res.erros.join(', '),
-    };
-  }, [ehNucleo, importarLote]);
+    for (const linha of linhasValidadas.filter((r: any) => r.valida)) {
+      const { escola_nome, turma_nome, professor_nome, acompanhante_nome, ...dados } = linha.normalized;
+
+      let escolaId: string = dados.escola_id;
+      if (!escolaId) {
+        let esc = escolas.find(e => mesma(e.nome, escola_nome));
+        if (!esc) {
+          esc = { id: generateUUID(), codigo: `ESC-IMP-${generateUUID().slice(0, 6).toUpperCase()}`, nome: escola_nome, municipio: 'Altamira', ativa: true, created_at: agora };
+          escolas.push(esc);
+        }
+        escolaId = esc.id;
+      }
+
+      let turmaId: string | null = null;
+      if (turma_nome) {
+        let t = turmas.find(x => x.escola_id === escolaId && (mesma(x.nome, turma_nome) || mesma(x.codigo, turma_nome)));
+        if (!t) {
+          t = { id: generateUUID(), escola_id: escolaId, codigo: turma_nome, nome: turma_nome, turno: 'matutino', ano_letivo: new Date().getFullYear(), created_at: agora } as Turma;
+          turmas.push(t);
+        }
+        turmaId = t.id;
+      }
+
+      let profId: string | null = null;
+      if (professor_nome) {
+        let p = profs.find(x => x.escola_id === escolaId && x.tipo === 'professor_aee' && mesma(x.nome, professor_nome));
+        if (!p) {
+          p = { id: generateUUID(), escola_id: escolaId, nome: professor_nome, tipo: 'professor_aee', ativo: true, created_at: agora } as Profissional;
+          profs.push(p);
+        }
+        profId = p.id;
+      }
+
+      const temAcomp = Boolean(dados.contrato_acompanhante || acompanhante_nome);
+      // campos vazios da planilha não apagam o que já está cadastrado
+      const preenchidos = Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+      const vinculos = {
+        escola_id: escolaId,
+        ...(turmaId ? { turma_id: turmaId } : {}),
+        ...(profId ? { professor_aee_id: profId } : {}),
+        ...(temAcomp ? { contrato_acompanhante: true, necessita_acompanhante: true } : {}),
+      };
+
+      const idx = alunos.findIndex(x => x.codigo.toLowerCase() === String(dados.codigo).toLowerCase());
+      if (idx >= 0) {
+        alunos[idx] = { ...alunos[idx], ...preenchidos, ...vinculos, ativo: true, updated_by: currentUser.id, updated_at: agora } as Aluno;
+      } else {
+        alunos.unshift({
+          ciclo: 1, serie: '', cid: '', numero_processo: '', observacoes: '', turma_id: null, professor_aee_id: null, acompanhante_id: null,
+          ...dados, ...vinculos,
+          id: generateUUID(), ativo: true, created_by: currentUser.id, updated_by: currentUser.id, created_at: agora, updated_at: agora,
+        } as Aluno);
+      }
+      total++;
+    }
+
+    setEscolasState(escolas);
+    setTurmasState(turmas);
+    setProfissionaisState(profs);
+    setAlunosState(alunos);
+    registrarLog('IMPORTACAO_EXCEL', 'alunos', undefined, { total });
+    return { success: total > 0, totalImportados: total, error: total ? undefined : 'Nenhuma linha válida.' };
+  }, [ehNucleo, currentUser.id, escolasState, turmasState, profissionaisState, alunosState, registrarLog]);
 
   const value = useMemo(() => ({
     isAuthenticated,
@@ -1042,6 +981,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     inativarAluno,
     salvarEscola,
     inativarEscola,
+    excluirEscola,
     salvarTurma,
     excluirTurma,
     salvarProfissional,
@@ -1062,7 +1002,6 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     alternarStatusUsuario,
     excluirUsuario,
     registrarLog,
-    importarLote,
     importarAlunosEmLote,
   }), [
     isAuthenticated,
@@ -1088,6 +1027,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     inativarAluno,
     salvarEscola,
     inativarEscola,
+    excluirEscola,
     salvarTurma,
     excluirTurma,
     salvarProfissional,
@@ -1108,7 +1048,6 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     alternarStatusUsuario,
     excluirUsuario,
     registrarLog,
-    importarLote,
     importarAlunosEmLote,
     carregando,
     syncErro,

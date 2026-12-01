@@ -44,7 +44,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Contagem de pendências ativas
   const totalPendencias = alunos.filter(a => a.status_atendimento !== 'ok' && a.status_atendimento !== 'nao_se_aplica').length;
-  const totalPdiPendente = alunos.filter(a => a.pdi_pendente).length;
 
   const itensMenu = [
     {

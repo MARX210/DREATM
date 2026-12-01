@@ -23,7 +23,8 @@ import {
   UserPlus,
   ShieldCheck,
   ChevronRight,
-  Info
+  Info,
+  Trash2
 } from 'lucide-react';
 
 interface EscolasViewProps {
@@ -43,6 +44,7 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
     ehNucleo, 
     minhaEscola, 
     salvarEscola, 
+    excluirEscola,
     currentUser 
   } = useAppStore();
 
@@ -168,7 +170,7 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
   const totalAlunos = alunosDaEscola.length;
   const alunosOk = alunosDaEscola.filter(a => a.status_atendimento === 'ok').length;
   const alunosPendentes = alunosDaEscola.filter(a => a.status_atendimento !== 'ok' && a.status_atendimento !== 'nao_se_aplica').length;
-  const pdiPendentes = alunosDaEscola.filter(a => a.pdi_pendente).length;
+  const peiPendentes = alunosDaEscola.filter(a => a.pei_pendente).length;
 
   // Abrir Modal de Nova Escola
   const handleAbrirNovaEscola = () => {
@@ -286,7 +288,7 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
             {ehNucleo 
-              ? 'Mapeamento oficial das 23 unidades estaduais, salas de recursos (SRM), corpo docente de AEE e carência de cuidadores em Altamira, Brasil Novo, Vitória do Xingu, Porto de Moz, Senador José Porfírio, Medicilândia, Anapu e Uruará.' 
+              ? `Mapeamento das ${escolas.length} unidade(s) cadastrada(s), salas de recursos (SRM), corpo docente de AEE e carência de cuidadores em Altamira, Brasil Novo, Vitória do Xingu, Porto de Moz, Senador José Porfírio, Medicilândia, Anapu e Uruará.` 
               : 'Gerenciamento cadastral, salas de recursos, turmas e quadro profissional de apoio da sua unidade escolar.'}
           </p>
         </div>
@@ -528,11 +530,11 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
           {/* Header da Ficha com Ação de Editar */}
           <div className="p-4 sm:p-6 border-b border-slate-200 bg-slate-50/70">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-start sm:items-center gap-3.5">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                 <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-sky-600 text-white flex items-center justify-center font-black text-xl shadow-md shrink-0">
                   <School className="w-6 h-6 sm:w-7 sm:h-7" />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1 break-words">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base sm:text-xl font-bold text-slate-900 leading-snug">
                       {escolaAtual.nome}
@@ -547,14 +549,14 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
                   </div>
 
                   <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5">
-                    <span className="flex items-center gap-1">
+                    <span className="flex items-start gap-1 min-w-0 max-w-full">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       {escolaAtual.endereco || `${escolaAtual.municipio} - PA`}
                     </span>
                     {escolaAtual.telefone && (
                       <a 
                         href={`tel:${escolaAtual.telefone.replace(/\D/g, '')}`} 
-                        className="flex items-center gap-1 text-slate-600 hover:text-sky-600"
+                        className="flex items-start gap-1 min-w-0 max-w-full break-all text-slate-600 hover:text-sky-600"
                       >
                         <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         {escolaAtual.telefone}
@@ -563,14 +565,14 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
                     {escolaAtual.email && (
                       <a 
                         href={`mailto:${escolaAtual.email}`} 
-                        className="flex items-center gap-1 text-slate-600 hover:text-sky-600"
+                        className="flex items-start gap-1 min-w-0 max-w-full break-all text-slate-600 hover:text-sky-600"
                       >
                         <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         {escolaAtual.email}
                       </a>
                     )}
                     {escolaAtual.diretor_nome && (
-                      <span className="flex items-center gap-1 font-medium text-slate-700">
+                      <span className="flex items-start gap-1 min-w-0 max-w-full font-medium text-slate-700">
                         <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         {escolaAtual.cargo_responsavel || 'Responsável'}: {escolaAtual.diretor_nome}
                       </span>
@@ -589,6 +591,22 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
                   <Edit2 className="w-3.5 h-3.5 text-slate-500" />
                   Editar Unidade
                 </button>
+                {ehNucleo && (
+                  <button
+                    type="button"
+                    id="btn-excluir-escola"
+                    onClick={async () => {
+                      if (!confirm(`Excluir a escola "${escolaAtual.nome}"? As turmas e os profissionais dela também serão removidos. Esta ação não pode ser desfeita.`)) return;
+                      const r = await excluirEscola(escolaAtual.id);
+                      if (!r.success) { alert(r.error); return; }
+                      setEscolaAtivaId('');
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-bold transition-all shadow-2xs"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Excluir
+                  </button>
+                )}
               </div>
             </div>
 

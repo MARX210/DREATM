@@ -1,4 +1,4 @@
-import { StatusAtendimento, Aluno, PDI } from '../types';
+import { StatusAtendimento, Aluno, PEIOfficial } from '../types';
 import { 
   CheckCircle2, 
   AlertOctagon, 
@@ -127,14 +127,20 @@ export function calcularStatusAtendimento(aluno: Aluno): StatusAtendimento {
 }
 
 /**
- * Verifica se o aluno possui PDI pendente
+ * PEI pendente: aluno com laudo ou estudo de caso que ainda não tem PEI vigente no ano letivo.
  */
-export function calcularPdiPendente(aluno: Aluno, pdis: PDI[], anoLetivo = new Date().getFullYear()): boolean {
+export function calcularPeiPendente(aluno: Aluno, peis: PEIOfficial[], anoLetivo = new Date().getFullYear()): boolean {
   if (aluno.situacao_doc === 'sem_laudo') return false;
-  return !pdis.some(
-    p => p.aluno_id === aluno.id && p.status === 'vigente' && p.ano_letivo === anoLetivo
-  );
+  return !temPeiVigente(aluno.id, peis, anoLetivo);
 }
+
+export function temPeiVigente(alunoId: string, peis: PEIOfficial[], anoLetivo = new Date().getFullYear()): boolean {
+  return peis.some(p => p.aluno_id === alunoId && p.status === 'vigente' && Number(p.ano_letivo) === anoLetivo);
+}
+
+export const ROTULOS_SITUACAO_DOC: Record<string, string> = {
+  com_laudo: 'Com Laudo', estudo_de_caso: 'Estudo de Caso', sem_laudo: 'Sem Laudo',
+};
 
 /**
  * Calcula o pior status entre uma lista de alunos (para exibir na escola ou turma)

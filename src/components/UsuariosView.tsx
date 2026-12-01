@@ -330,8 +330,8 @@ export const UsuariosView: React.FC = () => {
                       </div>
                     </div>
 
-                    <h3 className="font-bold text-sm text-slate-900">{u.nome}</h3>
-                    <p className="text-xs text-slate-500 font-mono mt-0.5">{u.email}</p>
+                    <h3 className="font-bold text-sm text-slate-900 break-words">{u.nome}</h3>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5 break-all">{u.email}</p>
                     <p className="text-xs text-slate-600 font-medium mt-1">{u.cargo || 'Servidor SEDUC'}</p>
 
                     <div className="mt-2 text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
@@ -563,7 +563,7 @@ export const UsuariosView: React.FC = () => {
                     : 'Confirmar Reativação de Acesso'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {confirmModal.usuario.nome} ({confirmModal.usuario.email})
+                  <span className="break-all">{confirmModal.usuario.nome} ({confirmModal.usuario.email})</span>
                 </p>
               </div>
             </div>

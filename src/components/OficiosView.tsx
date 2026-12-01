@@ -20,6 +20,15 @@ import {
   AlertCircle
 } from 'lucide-react';
 
+const assuntoPadrao = (tipo: string) =>
+  tipo === 'sem_professor'
+    ? 'Solicitação de Lotação de Professor(a) de AEE para Escolas da Regional de Altamira'
+    : tipo === 'sem_acompanhante'
+    ? 'Solicitação Urgente de Designação de Acompanhante / Apoio Escolar Especializado'
+    : 'Demanda de Regularização de Atendimento Educacional Especializado — DRE Altamira';
+
+const esc = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]!));
+
 interface OficiosViewProps {
   alunosPreSelecionados?: string[];
   demandaPreSelecionada?: string;
@@ -42,15 +51,11 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
   const [modalResposta, setModalResposta] = useState<Oficio | null>(null);
 
   // Form de Novo Ofício
-  const [destinatario, setDestinatario] = useState('Secretaria de Estado de Educação — SEDUC / Diretoria de Educação Especial — Belém - PA');
-  const [assunto, setAssunto] = useState(
-    demandaPreSelecionada === 'sem_professor'
-      ? 'Solicitação de Lotação de Professor(a) de AEE para Escolas da Regional de Altamira'
-      : demandaPreSelecionada === 'sem_acompanhante'
-      ? 'Solicitação Urgente de Designação de Acompanhante / Apoio Escolar Especializado'
-      : 'Demanda de Regularização de Atendimento Educacional Especializado — DRE Altamira'
-  );
+  const [destinatario, setDestinatario] = useState('Secretaria de Estado de Educação — SEDUC / Diretoria de Educação Especial');
+  const [tipoDemanda, setTipoDemanda] = useState(demandaPreSelecionada);
+  const [assunto, setAssunto] = useState(assuntoPadrao(demandaPreSelecionada));
   const [corpo, setCorpo] = useState(gerarTextoPadraoOficio(demandaPreSelecionada));
+  const [buscaAluno, setBuscaAluno] = useState('');
   const [alunosSelecionadosIds, setAlunosSelecionadosIds] = useState<string[]>(alunosPreSelecionados);
   const [salvando, setSalvando] = useState(false);
 
@@ -86,6 +91,34 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
     });
   }, [oficios, filtroStatus, busca]);
 
+  const abrirNovoOficio = () => {
+    setAlunosSelecionadosIds([]);
+    setBuscaAluno('');
+    handleTrocarTipo('sem_professor');
+    setModalNovo(true);
+  };
+
+  const handleTrocarTipo = (tipo: string) => {
+    setTipoDemanda(tipo);
+    setAssunto(assuntoPadrao(tipo));
+    setCorpo(gerarTextoPadraoOficio(tipo));
+  };
+
+  const fecharNovoOficio = () => {
+    setModalNovo(false);
+    if (onLimparPreSelecao) onLimparPreSelecao();
+  };
+
+  // lista para escolher alunos: primeiro os que têm a pendência do tipo escolhido
+  const temDemanda = (a: AlunoComStatus) => tipoDemanda === 'geral'
+    ? a.status_atendimento !== 'ok' && a.status_atendimento !== 'nao_se_aplica'
+    : a.status_atendimento === tipoDemanda || a.status_atendimento === 'sem_nenhum';
+  const alunosParaEscolher = alunos
+    .filter(a => `${a.nome} ${a.escola_nome} ${a.codigo}`.toLowerCase().includes(buscaAluno.trim().toLowerCase()))
+    .sort((a, b) => Number(temDemanda(b)) - Number(temDemanda(a)) || a.nome.localeCompare(b.nome));
+  const alternarAluno = (id: string) =>
+    setAlunosSelecionadosIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+
   const handleSalvarNovoOficio = async (e: React.FormEvent) => {
     e.preventDefault();
     setSalvando(true);
@@ -102,8 +135,7 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
     });
     setSalvando(false);
     if (res.success) {
-      setModalNovo(false);
-      if (onLimparPreSelecao) onLimparPreSelecao();
+      fecharNovoOficio();
     }
   };
 
@@ -164,12 +196,12 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
         </div>
         <div class="destinatario">
           A Sua Senhoria<br>
-          <strong>${oficio.destinatario}</strong><br>
+          <strong>${esc(oficio.destinatario)}</strong><br>
           Belém - PA
         </div>
-        <div class="assunto">Assunto: ${oficio.assunto}</div>
+        <div class="assunto">Assunto: ${esc(oficio.assunto)}</div>
         <div class="corpo">
-          ${oficio.corpo.split('\n\n').map(p => `<p>${p}</p>`).join('')}
+          ${oficio.corpo.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('')}
         </div>
         ${alunosVinculados.length > 0 ? `
           <div style="font-weight: bold; margin-top: 15px; font-family: Arial, sans-serif;">Relação de Alunos Vinculados à Solicitação:</div>
@@ -186,11 +218,11 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
             <tbody>
               ${alunosVinculados.map(a => `
                 <tr>
-                  <td>${a.codigo}</td>
-                  <td><strong>${a.nome}</strong></td>
-                  <td>${a.escola_nome}</td>
-                  <td>${a.cid || 'Sem CID'}</td>
-                  <td>${a.numero_processo || '-'}</td>
+                  <td>${esc(a.codigo)}</td>
+                  <td><strong>${esc(a.nome)}</strong></td>
+                  <td>${esc(a.escola_nome)}</td>
+                  <td>${esc(a.cid || 'Sem CID')}</td>
+                  <td>${esc(a.numero_processo || '-')}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -198,7 +230,7 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
         ` : ''}
         <div class="assinatura">
           <div class="linha-assinatura"></div>
-          <strong>${oficio.criado_por_nome || 'Diretor do Núcleo'}</strong><br>
+          <strong>${esc(oficio.criado_por_nome || 'Diretor do Núcleo')}</strong><br>
           Diretoria Regional de Ensino — DRE Altamira<br>
           <span style="font-size: 9pt; color: #555;">SEDUC — Secretaria de Estado de Educação do Pará</span>
         </div>
@@ -229,10 +261,7 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
         <button
           type="button"
           id="btn-novo-oficio"
-          onClick={() => {
-            setModalNovo(true);
-            setAlunosSelecionadosIds(alunosPreSelecionados);
-          }}
+          onClick={abrirNovoOficio}
           className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition-colors"
         >
           <Plus className="w-4 h-4" />
@@ -366,7 +395,7 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
       {/* Modal de Emissão de Novo Ofício */}
       {modalNovo && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 w-full max-w-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200">
               <div>
                 <h3 className="text-base font-black text-slate-900">
@@ -374,12 +403,25 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
                 </h3>
                 <p className="text-xs text-slate-500">Expediente formal com timbre institucional da SEDUC-PA</p>
               </div>
-              <button onClick={() => setModalNovo(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={fecharNovoOficio} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSalvarNovoOficio} className="flex-1 overflow-y-auto py-4 space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Tipo de solicitação</label>
+                <select
+                  value={tipoDemanda}
+                  onChange={(e) => handleTrocarTipo(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 p-2 font-medium bg-white"
+                >
+                  <option value="sem_professor">Falta de Professor(a) de AEE</option>
+                  <option value="sem_acompanhante">Falta de Acompanhante</option>
+                  <option value="geral">Relatório geral de pendências</option>
+                </select>
+              </div>
+
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Destinatário *</label>
                 <input
@@ -422,20 +464,37 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
                   <span className="text-[10px] text-slate-500">Tabela incluída automaticamente no ofício</span>
                 </div>
 
-                <div className="max-h-40 overflow-y-auto divide-y divide-slate-200 text-[11px]">
-                  {alunosDoNovoOficio.map(a => (
-                    <div key={a.id} className="py-1.5 flex items-center justify-between">
-                      <span className="font-medium text-slate-800">{a.nome} ({a.escola_nome})</span>
-                      <span className="font-mono text-slate-500">{a.cid || 'Sem CID'} • {a.numero_processo || 'S/ Proc.'}</span>
-                    </div>
+                <input
+                  type="search"
+                  value={buscaAluno}
+                  onChange={(e) => setBuscaAluno(e.target.value)}
+                  placeholder="Buscar aluno por nome, escola ou código..."
+                  className="w-full mb-2 rounded-lg border border-slate-200 bg-white p-2"
+                />
+                <div className="max-h-56 overflow-y-auto divide-y divide-slate-200 text-[11px]">
+                  {alunosParaEscolher.map(a => (
+                    <label key={a.id} className="py-2 flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={alunosSelecionadosIds.includes(a.id)}
+                        onChange={() => alternarAluno(a.id)}
+                        className="w-5 h-5 shrink-0"
+                      />
+                      <span className="min-w-0 break-words">
+                        <span className="block font-bold text-slate-800">{a.nome}</span>
+                        <span className="block text-slate-500">{a.escola_nome} · {a.cid || 'Sem CID'} · {a.numero_processo || 'S/ Proc.'}</span>
+                        {temDemanda(a) && <span className="block font-semibold text-amber-700">Tem esta pendência</span>}
+                      </span>
+                    </label>
                   ))}
+                  {alunosParaEscolher.length === 0 && <div className="py-3 text-center text-slate-400">Nenhum aluno encontrado.</div>}
                 </div>
               </div>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setModalNovo(false)}
+                  onClick={fecharNovoOficio}
                   className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 font-medium"
                 >
                   Cancelar
@@ -485,7 +544,7 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
             </div>
 
             {/* Documento Formatado Institucional com Cabeçalho */}
-            <div className="flex-1 overflow-y-auto p-8 sm:p-12 space-y-6 text-slate-900 font-serif leading-relaxed text-sm bg-white">
+            <div className="flex-1 overflow-y-auto p-5 sm:p-12 space-y-6 text-slate-900 font-serif leading-relaxed text-sm bg-white">
               {/* Cabeçalho */}
               <div className="text-center space-y-1 pb-6 border-b border-slate-300 font-sans">
                 <div className="font-black text-sm uppercase tracking-wide">Governo do Estado do Pará</div>
@@ -523,7 +582,7 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
 
               {/* Tabela de Alunos */}
               {oficioVisualizando.alunos_ids && oficioVisualizando.alunos_ids.length > 0 && (
-                <div className="pt-4 font-sans text-xs">
+                <div className="pt-4 font-sans text-xs overflow-x-auto">
                   <div className="font-bold mb-2">Relação de Alunos Vinculados à Solicitação:</div>
                   <table className="w-full border border-slate-300 text-[11px]">
                     <thead>

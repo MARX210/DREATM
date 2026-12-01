@@ -17,7 +17,7 @@ export const LegendaSemaforo: React.FC<LegendaProps> = ({
   className = '',
 }) => {
   const [expandido, setExpandido] = useState(false);
-  const statusKeys: StatusAtendimento[] = ['ok', 'sem_nenhum', 'sem_professor', 'sem_acompanhante', 'contrato_pendente', 'nao_se_aplica'];
+  const statusKeys: StatusAtendimento[] = ['ok', 'sem_nenhum', 'sem_professor', 'sem_acompanhante', 'nao_se_aplica'];
 
   return (
     <div 
@@ -49,7 +49,7 @@ export const LegendaSemaforo: React.FC<LegendaProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         {statusKeys.map((key) => {
           const config = STATUS_SEMAFORO_CONFIG[key];
           const Icon = config.icon;
@@ -93,9 +93,9 @@ export const LegendaSemaforo: React.FC<LegendaProps> = ({
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1 font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
             <FileText className="w-3 h-3" />
-            Selo "PDI Pendente"
+            Selo "PEI Pendente"
           </span>
-          <span>Indica aluno com laudo ou estudo de caso sem Plano de Desenvolvimento Individual vigente em 2026.</span>
+          <span>Indica aluno com laudo ou estudo de caso sem Plano Educacional Individualizado (PEI) vigente no ano.</span>
         </div>
 
         {filtroAtivo !== 'todos' && onSelecionarFiltro && (

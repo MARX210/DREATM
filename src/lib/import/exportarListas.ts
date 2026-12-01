@@ -40,7 +40,7 @@ function linhasAlunos(alunos: any[]) {
     'Necessita Acompanhante': simNao(a.necessita_acompanhante),
     'Acompanhante': a.acompanhante_nome || '',
     'Tem Acompanhante': simNao(a.tem_acompanhante),
-    'PDI Pendente': simNao(a.pdi_pendente),
+    'PEI Pendente': simNao(a.pei_pendente),
     'Observações': a.observacoes || '',
   }));
 }
@@ -59,7 +59,7 @@ function planilha(linhas: Record<string, unknown>[]) {
 const escapar = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function htmlRelatorio(linhas: Record<string, unknown>[], titulo: string) {
-  const colunas = ['Código', 'Nome do Aluno', 'Escola', 'Turma', 'Situação Documental', 'CID', 'Status do Atendimento', 'Professor(a) de AEE', 'Acompanhante', 'PDI Pendente'];
+  const colunas = ['Código', 'Nome do Aluno', 'Escola', 'Turma', 'Situação Documental', 'CID', 'Status do Atendimento', 'Professor(a) de AEE', 'Acompanhante', 'PEI Pendente'];
   const data = new Date().toLocaleString('pt-BR');
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapar(titulo)}</title>
 <style>

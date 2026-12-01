@@ -142,10 +142,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
   const totalSemNenhum = contagemStatus.sem_nenhum;
   const totalSemProfessor = contagemStatus.sem_professor;
   const totalSemAcompanhante = contagemStatus.sem_acompanhante;
-  const totalContratoPendente = contagemStatus.contrato_pendente;
   const totalNaoSeAplica = contagemStatus.nao_se_aplica;
   const totalCriticos = totalSemNenhum + totalSemProfessor + totalSemAcompanhante;
-  const totalPdiPendente = alunosFiltrados.filter(a => a.pdi_pendente).length;
+  const totalPeiPendente = alunosFiltrados.filter(a => a.pei_pendente).length;
   const percentualAtendimento = totalAlunos > 0 ? Math.round((totalOk / totalAlunos) * 100) : 100;
 
   // 2. Gráfico do Semáforo Completo (Todos os 6 Status)
@@ -155,7 +154,6 @@ export const DashboardView: React.FC<DashboardProps> = ({
       { name: 'Sem Nenhum', value: contagemStatus.sem_nenhum, color: '#ef4444', desc: 'Falta professor e acompanhante' },
       { name: 'Falta Prof. AEE', value: contagemStatus.sem_professor, color: '#a855f7', desc: 'Necessita professor especialista' },
       { name: 'Falta Apoio', value: contagemStatus.sem_acompanhante, color: '#f97316', desc: 'Necessita cuidador/acompanhante' },
-      { name: 'Contrato Pendente', value: contagemStatus.contrato_pendente, color: '#eab308', desc: 'Vencimento ou contrato pendente' },
       { name: 'Sem Demanda Direta', value: contagemStatus.nao_se_aplica, color: '#64748b', desc: 'Não requer atendimento contínuo' },
     ].filter(d => d.value > 0);
   }, [contagemStatus]);
@@ -274,7 +272,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
     };
   }, [alunosFiltrados, profissionais]);
 
-  // 6. Distribuição por Situação Documental & PDI
+  // 6. Distribuição por Situação Documental & PEI
   const dadosGraficoDocumental = useMemo(() => {
     let comLaudo = 0;
     let estudoCaso = 0;
@@ -286,8 +284,8 @@ export const DashboardView: React.FC<DashboardProps> = ({
       else semLaudo++;
     });
 
-    const pdiVigente = alunosFiltrados.filter(a => !a.pdi_pendente).length;
-    const pdiPendente = alunosFiltrados.filter(a => a.pdi_pendente).length;
+    const peiVigente = alunosFiltrados.filter(a => a.pei_vigente).length;
+    const peiPendente = alunosFiltrados.filter(a => a.pei_pendente).length;
 
     return {
       laudos: [
@@ -295,15 +293,15 @@ export const DashboardView: React.FC<DashboardProps> = ({
         { name: 'Estudo de Caso em Curso', value: estudoCaso, color: '#f59e0b' },
         { name: 'Sem Laudo / Triagem', value: semLaudo, color: '#ef4444' },
       ].filter(d => d.value > 0),
-      pdis: [
-        { name: 'PDI 2026 Vigente', value: pdiVigente, color: '#0ea5e9' },
-        { name: 'PDI Pendente', value: pdiPendente, color: '#f97316' },
+      peis: [
+        { name: 'PEI Vigente', value: peiVigente, color: '#0ea5e9' },
+        { name: 'PEI Pendente', value: peiPendente, color: '#f97316' },
       ].filter(d => d.value > 0),
       comLaudo,
       estudoCaso,
       semLaudo,
-      pdiVigente,
-      pdiPendente,
+      peiVigente,
+      peiPendente,
     };
   }, [alunosFiltrados]);
 
@@ -409,7 +407,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
       const alunosEsc = alunos.filter(a => a.escola_id === esc.id);
       const pendencias = alunosEsc.filter(a => a.status_atendimento !== 'ok' && a.status_atendimento !== 'nao_se_aplica').length;
       const semNenhum = alunosEsc.filter(a => a.status_atendimento === 'sem_nenhum').length;
-      const pdiPendente = alunosEsc.filter(a => a.pdi_pendente).length;
+      const peiPendente = alunosEsc.filter(a => a.pei_pendente).length;
       return {
         id: esc.id,
         nome: esc.nome,
@@ -418,7 +416,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
         totalAlunos: alunosEsc.length,
         pendencias,
         semNenhum,
-        pdiPendente,
+        peiPendente,
       };
     }).sort((a, b) => b.pendencias - a.pendencias);
   }, [ehNucleo, todasEscolas, alunos, municipioFiltro]);
@@ -545,11 +543,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
       </div>
 
       {/* Cards de Métricas Principais com Semáforo Clicável */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
         {/* Total Alunos */}
         <div 
           onClick={() => onNavegarAlunosComFiltro('todos')}
-          className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 active:bg-slate-50 transition-all cursor-pointer flex flex-col justify-between"
+          className="col-span-2 sm:col-span-1 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 active:bg-slate-50 transition-all cursor-pointer flex flex-col justify-between"
         >
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] sm:text-xs font-semibold">Total Alunos</span>
@@ -614,18 +612,6 @@ export const DashboardView: React.FC<DashboardProps> = ({
           <div className="text-[10px] sm:text-[11px] text-amber-700/80 mt-1">Requer cuidador</div>
         </div>
 
-        {/* Contrato Pendente (Amarelo) */}
-        <div 
-          onClick={() => onNavegarAlunosComFiltro('contrato_pendente')}
-          className="bg-yellow-50/40 p-3.5 sm:p-4 rounded-2xl border border-yellow-200 shadow-xs hover:border-yellow-300 active:bg-yellow-100/50 transition-all cursor-pointer flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between text-yellow-800 mb-1">
-            <span className="text-[11px] sm:text-xs font-bold">Contrato</span>
-            <FileWarning className="w-4 h-4 text-yellow-600" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-yellow-700">{totalContratoPendente}</div>
-          <div className="text-[10px] sm:text-[11px] text-yellow-700/80 mt-1">Vencimento próximo</div>
-        </div>
       </div>
 
       {/* SELETOR DE ABAS DE GRÁFICOS */}
@@ -708,7 +694,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>Laudos & PDI 2026</span>
+            <span>Laudos & PEI</span>
           </button>
 
           <button
@@ -1005,10 +991,10 @@ export const DashboardView: React.FC<DashboardProps> = ({
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
                 <FileWarning className="w-4 h-4 text-yellow-600" />
-                Situação Contratual dos Cuidadores / Apoiadores
+                Situação dos Acompanhantes
               </h2>
               <p className="text-xs text-slate-500 mb-3">
-                Monitoramento de contratos ativos, renovações pendentes e vagas descobertas
+                Estudantes que precisam de acompanhante: com atendimento e em falta
               </p>
 
               <div className="h-60 w-full">
@@ -1034,15 +1020,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Controle de Contratos da DRE</span>
-              <span className="font-semibold text-slate-700">{totalContratoPendente} com contratos pendentes</span>
-            </div>
           </div>
         </div>
       )}
 
-      {/* SEÇÃO 5: GRÁFICO DE SITUAÇÃO DOCUMENTAL & PDI */}
+      {/* SEÇÃO 5: GRÁFICO DE SITUAÇÃO DOCUMENTAL & PEI */}
       {(abaGrafico === 'todos' || abaGrafico === 'documentos') && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Situação Documental / Laudo Médico */}
@@ -1095,12 +1077,12 @@ export const DashboardView: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          {/* Gráfico do PDI 2026 */}
+          {/* Gráfico do PEI */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
                 <Award className="w-4 h-4 text-sky-600" />
-                Elaboração do PDI (Plano de Desenvolvimento Individual) 2026
+                Elaboração do PEI (Plano Educacional Individualizado)
               </h2>
               <p className="text-xs text-slate-500 mb-3">
                 Cumprimento do plano pedagógico individualizado obrigatório
@@ -1110,7 +1092,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={dadosGraficoDocumental.pdis}
+                      data={dadosGraficoDocumental.peis}
                       cx="50%"
                       cy="50%"
                       innerRadius={50}
@@ -1118,8 +1100,8 @@ export const DashboardView: React.FC<DashboardProps> = ({
                       paddingAngle={3}
                       dataKey="value"
                     >
-                      {dadosGraficoDocumental.pdis.map((entry, index) => (
-                        <Cell key={`cell-pdi-${index}`} fill={entry.color} />
+                      {dadosGraficoDocumental.peis.map((entry, index) => (
+                        <Cell key={`cell-pei-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
                     <Tooltip formatter={(val: any) => [`${val} estudantes`, 'Total']} />
@@ -1130,9 +1112,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
             </div>
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span className="text-slate-500">PDI Vigente:</span>
+              <span className="text-slate-500">PEI Vigente:</span>
               <span className="font-bold text-sky-700">
-                {dadosGraficoDocumental.pdiVigente} de {totalAlunos} ({totalAlunos > 0 ? Math.round((dadosGraficoDocumental.pdiVigente / totalAlunos) * 100) : 0}%)
+                {dadosGraficoDocumental.peiVigente} de {totalAlunos} ({totalAlunos > 0 ? Math.round((dadosGraficoDocumental.peiVigente / totalAlunos) * 100) : 0}%)
               </span>
             </div>
           </div>
@@ -1257,7 +1239,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <th className="py-2.5 px-3 text-center">Total Alunos</th>
                     <th className="py-2.5 px-3 text-center text-rose-700">Sem Nenhum</th>
                     <th className="py-2.5 px-3 text-center text-amber-700">Pendências</th>
-                    <th className="py-2.5 px-3 text-center">PDI Pendente</th>
+                    <th className="py-2.5 px-3 text-center">PEI Pendente</th>
                     <th className="py-2.5 px-3 text-right">Ação</th>
                   </tr>
                 </thead>
@@ -1286,7 +1268,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center font-medium text-slate-600">
-                        {esc.pdiPendente}
+                        {esc.peiPendente}
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         {onNavegarEscola && (

@@ -140,7 +140,8 @@ export interface AlunoComStatus extends Aluno {
   tem_professor: boolean;
   tem_acompanhante: boolean;
   status_atendimento: StatusAtendimento;
-  pdi_pendente: boolean;
+  pei_pendente: boolean;
+  pei_vigente: boolean;
   escola_nome?: string;
   escola_municipio?: string;
   turma_nome?: string;

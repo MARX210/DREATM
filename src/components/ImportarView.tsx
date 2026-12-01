@@ -265,7 +265,7 @@ export const ImportarView: React.FC = () => {
               { key: 'situacao_doc', label: 'Situação Documental (Laudo/Estudo)' },
               { key: 'cid', label: 'CID / Diagnóstico' },
               { key: 'numero_processo', label: 'Nº do Processo SEDUC' },
-              { key: 'contrato_acompanhante', label: 'Contrato Acompanhante' },
+              { key: 'contrato_acompanhante', label: 'Tem Acompanhante?' },
               { key: 'necessita_professor', label: 'Necessita Professor AEE' },
               { key: 'necessita_acompanhante', label: 'Necessita Acompanhante' },
               { key: 'professor_aee', label: 'Nome do Professor de AEE' },

@@ -1,5 +1,6 @@
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle } from 'docx';
 import { Oficio, AlunoComStatus } from '../../types';
+import { ROTULOS_SITUACAO_DOC } from '../status';
 
 export function formatarNumeroOficio(numero: number, ano: number): string {
   const numPad = String(numero).padStart(3, '0');
@@ -64,10 +65,10 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
           new Paragraph({
             alignment: AlignmentType.CENTER,
             children: [
-              new TextRun({ text: 'GOVERNO DO ESTADO DO PARÁ\n', bold: true, size: 22 }),
-              new TextRun({ text: 'SECRETARIA DE ESTADO DE EDUCAÇÃO — SEDUC\n', bold: true, size: 20 }),
-              new TextRun({ text: 'DIRETORIA REGIONAL DE ENSINO — DRE ALTAMIRA\n', bold: true, size: 18 }),
-              new TextRun({ text: 'NÚCLEO DE EDUCAÇÃO ESPECIAL (NEE)\n', bold: true, size: 18, color: '0284c7' }),
+              new TextRun({ text: 'GOVERNO DO ESTADO DO PARÁ', bold: true, size: 22 }),
+              new TextRun({ text: 'SECRETARIA DE ESTADO DE EDUCAÇÃO — SEDUC', break: 1, bold: true, size: 20 }),
+              new TextRun({ text: 'DIRETORIA REGIONAL DE ENSINO — DRE ALTAMIRA', break: 1, bold: true, size: 18 }),
+              new TextRun({ text: 'NÚCLEO DE EDUCAÇÃO ESPECIAL (NEE)', break: 1, bold: true, size: 18, color: '0284c7' }),
             ],
             spacing: { after: 400 },
           }),
@@ -89,9 +90,9 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
           // Destinatário
           new Paragraph({
             children: [
-              new TextRun({ text: 'A Sua Senhoria\n', size: 20 }),
-              new TextRun({ text: `${oficio.destinatario}\n`, bold: true, size: 20 }),
-              new TextRun({ text: 'Belém - PA\n', size: 20 }),
+              new TextRun({ text: 'A Sua Senhoria', size: 20 }),
+              new TextRun({ text: oficio.destinatario, break: 1, bold: true, size: 20 }),
+              new TextRun({ text: 'Belém - PA', break: 1, size: 20 }),
             ],
             spacing: { after: 300 },
           }),
@@ -117,7 +118,7 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
           // Tabela de Alunos Afetados (se houver)
           new Paragraph({
             children: [
-              new TextRun({ text: '\nRelação de Alunos Abrangidos pela Solicitação:\n', bold: true, size: 20 }),
+              new TextRun({ text: 'Relação de Alunos Abrangidos pela Solicitação:', bold: true, size: 20 }),
             ],
             spacing: { before: 200, after: 150 },
           }),
@@ -138,8 +139,8 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
                 children: [
                   new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.codigo, size: 17 })] })] }),
                   new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.nome, bold: true, size: 17 })] })] }),
-                  new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: `${a.escola_nome}\n${a.turma_nome || '-'}`, size: 16 })] })] }),
-                  new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: `${a.cid || 'S/ CID'} (${a.situacao_doc})`, size: 16 })] })] }),
+                  new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.escola_nome, size: 16 }), new TextRun({ text: a.turma_nome || '-', size: 16, break: 1 })] })] }),
+                  new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: `${a.cid || 'S/ CID'} (${ROTULOS_SITUACAO_DOC[a.situacao_doc] || a.situacao_doc})`, size: 16 })] })] }),
                   new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: a.numero_processo || '-', size: 16 })] })] }),
                 ],
               })),
@@ -148,17 +149,17 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
 
           // Fecho e Assinatura
           new Paragraph({
-            children: [new TextRun({ text: '\n\nAtenciosamente,', size: 20 })],
+            children: [new TextRun({ text: 'Atenciosamente,', size: 20 })],
             spacing: { before: 400, after: 800 },
           }),
 
           new Paragraph({
             alignment: AlignmentType.CENTER,
             children: [
-              new TextRun({ text: '_____________________________________________________\n', color: '94a3b8' }),
-              new TextRun({ text: `${oficio.criado_por_nome || 'Diretor do Núcleo de Educação Especial'}\n`, bold: true, size: 20 }),
-              new TextRun({ text: 'Diretoria Regional de Ensino — DRE Altamira\n', size: 18 }),
-              new TextRun({ text: 'SEDUC — Secretaria de Estado de Educação do Pará', size: 16, italics: true }),
+              new TextRun({ text: '_____________________________________________________', color: '94a3b8' }),
+              new TextRun({ text: oficio.criado_por_nome || 'Diretor do Núcleo de Educação Especial', break: 1, bold: true, size: 20 }),
+              new TextRun({ text: 'Diretoria Regional de Ensino — DRE Altamira', break: 1, size: 18 }),
+              new TextRun({ text: 'SEDUC — Secretaria de Estado de Educação do Pará', break: 1, size: 16, italics: true }),
             ],
             spacing: { after: 200 },
           }),
