@@ -14,7 +14,7 @@ import {
   EstudoDeCaso,
   PEIOfficial
 } from '../types';
-import { calcularStatusAtendimento, calcularPdiPendente, calcularIdade } from './status';
+import { calcularStatusAtendimento, calcularPdiPendente, calcularIdade, temAcompanhante } from './status';
 import {
   fetchBootstrap,
   dbInsertAuditLog,
@@ -286,7 +286,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return {
         ...a,
         tem_professor: Boolean(a.professor_aee_id),
-        tem_acompanhante: Boolean(a.acompanhante_id),
+        tem_acompanhante: temAcompanhante(a),
         status_atendimento,
         pdi_pendente,
         escola_nome: escolaMap.get(a.escola_id) || 'Escola não identificada',

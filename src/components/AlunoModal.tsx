@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAppStore } from '../lib/store';
 import { AlunoComStatus, Aluno, SituacaoDoc, SexoTipo, TipoDocumento, StatusPDI, TIPOS_DOCUMENTO, rotuloTipoDocumento } from '../types';
 import { StatusBadge } from './StatusBadge';
+import { CamposAcompanhante } from './CamposAcompanhante';
 import { AlunoSchema, CidValidator } from '../lib/validators';
 import { imprimirHtml } from '../lib/documentos/imprimirDocumento';
 import { gerarHtmlPDI } from '../lib/documentos/geradorHtmlPDI';
@@ -87,7 +88,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
   // Turmas e Profissionais da escola selecionada
   const turmasDisponiveis = turmas.filter(t => t.escola_id === formData.escola_id);
   const professoresDisponiveis = profissionais.filter(p => p.escola_id === formData.escola_id && p.tipo === 'professor_aee');
-  const acompanhantesDisponiveis = profissionais.filter(p => p.escola_id === formData.escola_id && p.tipo === 'acompanhante');
 
   // PDIs do Aluno
   const pdisDoAluno = pdis.filter(p => p.aluno_id === aluno?.id);
@@ -529,21 +529,13 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                   )}
                 </div>
 
-                {(formData.situacao_doc === 'com_laudo' || formData.situacao_doc === 'estudo_de_caso') && (
-                  <div className="pt-2 border-t border-slate-200 flex items-center gap-3">
-                    <input
-                      type="checkbox"
-                      id="contrato_acompanhante"
-                      disabled={!editando}
-                      checked={Boolean(formData.contrato_acompanhante)}
-                      onChange={(e) => setFormData({ ...formData, contrato_acompanhante: e.target.checked })}
-                      className="w-4 h-4 rounded-sm text-sky-600 focus:ring-sky-500 border-slate-300"
-                    />
-                    <label htmlFor="contrato_acompanhante" className="text-xs font-semibold text-slate-800">
-                      Contrato de Acompanhante Ativo e Regularizado na SEDUC
-                    </label>
-                  </div>
-                )}
+                <div className="pt-2 border-t border-slate-200">
+                  <CamposAcompanhante
+                    dados={formData}
+                    desabilitado={!editando}
+                    onChange={(campos) => setFormData({ ...formData, ...campos })}
+                  />
+                </div>
               </div>
 
               {/* Endereço e Observações */}
@@ -666,46 +658,11 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
 
                 {/* Acompanhante */}
                 <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold uppercase text-slate-900">Acompanhante / Cuidador</h4>
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={formData.necessita_acompanhante}
-                        onChange={(e) => setFormData({ ...formData, necessita_acompanhante: e.target.checked })}
-                        className="w-4 h-4 rounded-sm text-sky-600"
-                      />
-                      Necessita
-                    </label>
-                  </div>
-
-                  <div className="pt-2">
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Acompanhante Vinculado da Escola:
-                    </label>
-                    <select
-                      value={formData.acompanhante_id || ''}
-                      onChange={(e) => setFormData({ ...formData, acompanhante_id: e.target.value || null })}
-                      className="w-full text-xs rounded-lg border border-slate-200 p-2 bg-slate-50 font-medium text-slate-800 focus:ring-2 focus:ring-sky-500"
-                    >
-                      <option value="">Nenhum acompanhante vinculado</option>
-                      {acompanhantesDisponiveis.map(p => (
-                        <option key={p.id} value={p.id}>{p.nome} ({p.documento_ou_matricula || 'Contrato'})</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="pt-1">
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={formData.contrato_acompanhante}
-                        onChange={(e) => setFormData({ ...formData, contrato_acompanhante: e.target.checked })}
-                        className="w-4 h-4 rounded-sm text-sky-600"
-                      />
-                      Contrato do acompanhante ativo e homologado
-                    </label>
-                  </div>
+                  <h4 className="text-xs font-bold uppercase text-slate-900">Acompanhante / Cuidador</h4>
+                  <CamposAcompanhante
+                    dados={formData}
+                    onChange={(campos) => setFormData({ ...formData, ...campos })}
+                  />
                 </div>
               </div>
 

@@ -391,8 +391,8 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
                           </div>
                           <div className="flex items-center gap-1">
                             <span className="text-slate-500 font-medium">Acomp.:</span>
-                            <span className={aluno.acompanhante_nome ? 'text-slate-900 font-semibold' : 'text-amber-600 font-bold'}>
-                              {aluno.acompanhante_nome || (aluno.necessita_acompanhante ? 'Falta Acompanhante' : 'Não necessita')}
+                            <span className={aluno.tem_acompanhante || !aluno.necessita_acompanhante ? 'text-slate-900 font-semibold' : 'text-amber-600 font-bold'}>
+                              {aluno.tem_acompanhante ? 'Tem acompanhante' : aluno.necessita_acompanhante ? 'Falta Acompanhante' : 'Não necessita'}
                             </span>
                           </div>
                         </div>
@@ -462,7 +462,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
       {/* Modal de Detalhes / Edição / Cadastro do Aluno */}
       {modalAberto && (
         <AlunoModal
-          aluno={alunoSelecionado}
+          aluno={alunos.find(a => a.id === alunoSelecionado?.id) ?? alunoSelecionado}
           modoEdicao={modoEdicao}
           abaInicial={abaInicialModal}
           onFechar={() => setModalAberto(false)}

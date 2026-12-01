@@ -91,14 +91,21 @@ export const STATUS_SEMAFORO_CONFIG: Record<StatusAtendimento, StatusConfig> = {
 };
 
 /**
+ * O aluno tem acompanhante quando a caixa "Já tem acompanhante" está marcada
+ * (campo contrato_acompanhante) ou quando há um vínculo antigo com profissional.
+ */
+export function temAcompanhante(aluno: Pick<Aluno, 'contrato_acompanhante' | 'acompanhante_id'>): boolean {
+  return Boolean(aluno.contrato_acompanhante || aluno.acompanhante_id);
+}
+
+/**
  * Calcula o status de atendimento de um aluno conforme regra da view vw_alunos_status
  */
 export function calcularStatusAtendimento(aluno: Aluno): StatusAtendimento {
   const necessitaProf = Boolean(aluno.necessita_professor_aee);
   const necessitaAcomp = Boolean(aluno.necessita_acompanhante);
   const temProf = Boolean(aluno.professor_aee_id);
-  const temAcomp = Boolean(aluno.acompanhante_id);
-  const contratoOk = Boolean(aluno.contrato_acompanhante);
+  const temAcomp = temAcompanhante(aluno);
 
   if (!necessitaProf && !necessitaAcomp) {
     return 'nao_se_aplica';
@@ -114,10 +121,6 @@ export function calcularStatusAtendimento(aluno: Aluno): StatusAtendimento {
 
   if (necessitaAcomp && !temAcomp) {
     return 'sem_acompanhante';
-  }
-
-  if (temAcomp && !contratoOk) {
-    return 'contrato_pendente';
   }
 
   return 'ok';

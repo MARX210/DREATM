@@ -291,7 +291,7 @@ export function gerarHtmlPDI(pdi: Partial<PDI> & {
           </td>
           <td colspan="2">
             <span class="campo-rotulo">Profissional de Apoio / Acompanhante</span>
-            <span class="campo-valor">${escapeHtml(aluno.acompanhante_nome || (aluno.necessita_acompanhante ? 'Aguardando Contratação' : 'Não se aplica'))}</span>
+            <span class="campo-valor">${escapeHtml(aluno.tem_acompanhante ? 'Sim' : aluno.necessita_acompanhante ? 'Aguardando Contratação' : 'Não se aplica')}</span>
           </td>
         </tr>
       </table>

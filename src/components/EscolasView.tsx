@@ -769,8 +769,8 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
                                 )}
                               </td>
                               <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                                {aluno.acompanhante_nome ? (
-                                  <span className="text-amber-700 font-semibold">{aluno.acompanhante_nome}</span>
+                                {aluno.tem_acompanhante ? (
+                                  <span className="text-emerald-700 font-semibold">Tem</span>
                                 ) : aluno.necessita_acompanhante ? (
                                   <span className="text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded">Falta Apoio</span>
                                 ) : (

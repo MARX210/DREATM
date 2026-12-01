@@ -248,11 +248,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
     const deficitProf = requeremProf - atendidosProf;
 
     const requeremApoio = alunosFiltrados.filter(a => a.necessita_acompanhante).length;
-    const atendidosApoio = alunosFiltrados.filter(a => a.necessita_acompanhante && a.acompanhante_id).length;
+    const atendidosApoio = alunosFiltrados.filter(a => a.necessita_acompanhante && a.tem_acompanhante).length;
     const deficitApoio = requeremApoio - atendidosApoio;
 
-    const contratosValidos = alunosFiltrados.filter(a => a.acompanhante_id && a.contrato_acompanhante).length;
-    const contratosPendentes = alunosFiltrados.filter(a => a.acompanhante_id && !a.contrato_acompanhante).length;
 
     // Total de profissionais cadastrados nas escolas em escopo
     const idsEscolasFiltro = new Set(alunosFiltrados.map(a => a.escola_id));
@@ -266,8 +264,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
         { categoria: 'Acompanhantes / Apoio', demandado: requeremApoio, atendido: atendidosApoio, deficit: deficitApoio, profCadastrados: totalAcompanhantes },
       ],
       contratosApoio: [
-        { name: 'Contrato Regular', value: contratosValidos, color: '#10b981' },
-        { name: 'Contrato Pendente / Vencendo', value: contratosPendentes, color: '#eab308' },
+        { name: 'Com Acompanhante', value: atendidosApoio, color: '#10b981' },
         { name: 'Vaga Descoberta (Falta Cuidador)', value: deficitApoio, color: '#ef4444' },
       ].filter(d => d.value > 0),
       taxaCoberturaProf: requeremProf > 0 ? Math.round((atendidosProf / requeremProf) * 100) : 100,

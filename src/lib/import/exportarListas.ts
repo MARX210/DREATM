@@ -39,7 +39,7 @@ function linhasAlunos(alunos: any[]) {
     'Professor(a) de AEE': a.professor_nome || '',
     'Necessita Acompanhante': simNao(a.necessita_acompanhante),
     'Acompanhante': a.acompanhante_nome || '',
-    'Contrato do Acompanhante': a.contrato_acompanhante ? 'Regular' : 'Pendente / Não',
+    'Tem Acompanhante': simNao(a.tem_acompanhante),
     'PDI Pendente': simNao(a.pdi_pendente),
     'Observações': a.observacoes || '',
   }));
