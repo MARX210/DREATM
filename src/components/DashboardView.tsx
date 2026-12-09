@@ -737,18 +737,36 @@ export const DashboardView: React.FC<DashboardProps> = ({
           {/* Gráfico de Rosca do Semáforo */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <PieChartIcon className="w-4 h-4 text-emerald-600" />
-                  Distribuição pelo Semáforo de Atendimento
-                </h2>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  {percentualAtendimento}% Atendimento Regular
-                </span>
-              </div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
+                <PieChartIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+                Distribuição pelo Semáforo de Atendimento
+              </h2>
               <p className="text-xs text-slate-500 mb-3">
                 Conformidade com a legislação estadual e presença de professores de AEE e acompanhantes
               </p>
+              {(() => {
+                const p = percentualAtendimento;
+                const tom = p >= 80
+                  ? { caixa: 'bg-emerald-50 border-emerald-200', numero: 'text-emerald-700', barra: 'bg-emerald-500', trilho: 'bg-emerald-100', selo: 'bg-emerald-100 text-emerald-800', rotulo: 'Bom' }
+                  : p >= 50
+                    ? { caixa: 'bg-amber-50 border-amber-200', numero: 'text-amber-700', barra: 'bg-amber-500', trilho: 'bg-amber-100', selo: 'bg-amber-100 text-amber-800', rotulo: 'Atenção' }
+                    : { caixa: 'bg-rose-50 border-rose-200', numero: 'text-rose-700', barra: 'bg-rose-500', trilho: 'bg-rose-100', selo: 'bg-rose-100 text-rose-800', rotulo: 'Crítico' };
+                return (
+                  <div className={`mb-3 p-3 rounded-xl border ${tom.caixa}`} role="group" aria-label={`${p}% dos alunos com atendimento regular`}>
+                    <div className="flex items-center gap-3">
+                      <span className={`text-3xl font-black leading-none tabular-nums ${tom.numero}`}>{p}%</span>
+                      <span className="flex-1 min-w-0 text-xs leading-snug text-slate-700">
+                        dos alunos com <strong>atendimento regular</strong>
+                        <span className="block text-[11px] text-slate-500">{totalOk} de {totalAlunos} aluno{totalAlunos === 1 ? '' : 's'}</span>
+                      </span>
+                      <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full ${tom.selo}`}>{tom.rotulo}</span>
+                    </div>
+                    <div className={`mt-2.5 h-2 rounded-full overflow-hidden ${tom.trilho}`}>
+                      <div className={`h-full rounded-full ${tom.barra} transition-all`} style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />
+                    </div>
+                  </div>
+                );
+              })()}
               <ExplicacaoGrafico
                 mostra={"A parte dos alunos em cada cor do semáforo de atendimento: verde (atendimento regular), vermelho (sem nenhum atendimento), roxo (falta professor de AEE), laranja (falta acompanhante) e amarelo (contrato pendente)."}
                 calculo={"Cada aluno entra em uma só cor, conforme o que ele precisa e o que já tem cadastrado: se precisa de professor de AEE e tem professor vinculado, se precisa de acompanhante e tem acompanhante. O percentual no topo é a parte em verde sobre o total de alunos filtrados."}
