@@ -126,3 +126,4 @@
 html, body { overflow-x: clip; }
 /* Ao tocar no gráfico não mostra borda preta (a borda continua para quem navega pelo teclado) */
 .recharts-wrapper:focus:not(:focus-visible), .recharts-surface:focus:not(:focus-visible) { outline: none; }
+#root { overflow-x: clip; }

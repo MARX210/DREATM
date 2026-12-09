@@ -870,8 +870,8 @@ export const DashboardView: React.FC<DashboardProps> = ({
                   <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                   <Tooltip {...PROPS_TOOLTIP} 
                     formatter={(val: any, name: any) => [
-                      `${val} estudantes`,
-                      name === 'atendidoOk' ? 'Atendimento Regular (OK)' : name === 'pendente' ? 'Com Pendência' : 'Total'
+                      `${val} estudante${Number(val) === 1 ? '' : 's'}`,
+                      String(name || 'Total')
                     ]}
                   />
                   <Legend verticalAlign="top" wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />

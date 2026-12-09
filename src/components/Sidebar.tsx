@@ -32,11 +32,14 @@ interface SidebarProps {
   onNavegar: (tela: TelaAtiva) => void;
   isOpen?: boolean;
   onClose?: () => void;
+  /** Toque na logo: volta ao topo ou à página inicial */
+  onLogoClick?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
   telaAtiva, 
   onNavegar,
+  onLogoClick,
   isOpen = false,
   onClose
 }) => {
@@ -143,7 +146,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {/* Header da Sidebar */}
         <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <LogoAEEConecta tema="escuro" tamanho="sm" />
+          <button
+            type="button"
+            onClick={() => (onLogoClick ? onLogoClick() : onNavegar('dashboard'))}
+            className="rounded-lg text-left focus-visible:outline-2 focus-visible:outline-sky-400"
+            aria-label="Voltar para a página inicial"
+            title="Página inicial"
+          >
+            <LogoAEEConecta tema="escuro" tamanho="sm" />
+          </button>
 
           <button 
             type="button" 

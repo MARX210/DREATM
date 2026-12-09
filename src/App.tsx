@@ -62,6 +62,13 @@ function AppContent() {
     setTelaAtiva('oficios');
   };
 
+  // Logo: no Dashboard volta ao topo; em outras telas, volta para o Dashboard (página inicial)
+  const irParaInicio = () => {
+    setSidebarMobileOpen(false);
+    if (telaEfetiva !== 'dashboard') setTelaAtiva('dashboard');
+    window.scrollTo({ top: 0, behavior: telaEfetiva === 'dashboard' ? 'smooth' : 'auto' });
+  };
+
   const nomeModulo: Record<TelaAtiva, string> = {
     dashboard: 'Dashboard',
     alunos: 'Alunos & AEE',
@@ -82,6 +89,7 @@ function AppContent() {
         onNavegar={(tela) => { setTelaAtiva(tela); window.scrollTo({ top: 0 }); }}
         isOpen={sidebarMobileOpen}
         onClose={() => setSidebarMobileOpen(false)}
+        onLogoClick={irParaInicio}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -97,9 +105,15 @@ function AppContent() {
             <Menu className="w-5 h-5" />
           </button>
 
-          <div className="lg:hidden shrink-0">
+          <button
+            type="button"
+            onClick={irParaInicio}
+            className="lg:hidden shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-sky-500"
+            aria-label={telaEfetiva === 'dashboard' ? 'Voltar ao topo' : 'Voltar para a página inicial'}
+            title={telaEfetiva === 'dashboard' ? 'Voltar ao topo' : 'Página inicial'}
+          >
             <LogoAEEConecta tamanho="sm" mostrarEmpresa={false} />
-          </div>
+          </button>
 
           <div className="hidden lg:flex items-center gap-2 text-xs min-w-0">
             <span className="text-base font-black text-slate-900 truncate">{nomeModulo[telaEfetiva]}</span>
