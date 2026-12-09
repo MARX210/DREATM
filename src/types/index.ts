@@ -125,6 +125,12 @@ export interface Aluno {
   cid?: string;
   /** Turno em que o aluno estuda no ensino regular (se vazio, usa o da turma) */
   turno?: TurnoTipo | '';
+  /** Data e hora (ISO) da última importação de planilha que cadastrou/atualizou o aluno */
+  importado_em?: string;
+  /** Quem fez essa importação */
+  importado_por?: string;
+  /** Nome do arquivo importado */
+  arquivo_importacao?: string;
   numero_processo?: string;
   contrato_acompanhante: boolean;
   necessita_professor_aee: boolean;

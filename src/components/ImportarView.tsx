@@ -18,7 +18,9 @@ import {
   ArrowLeft, 
   Check, 
   Sparkles,
-  Info
+  Info,
+  X,
+  History
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import * as XLSX from 'xlsx';
@@ -26,7 +28,29 @@ import { ACCEPT_IMPORTACAO, DESCRICAO_IMPORTACAO, TEXTO_LIMITES_IMPORTACAO } fro
 import { baixarModelo, FORMATOS_MODELO, FormatoModelo } from '../lib/import/modelos';
 
 export const ImportarView: React.FC = () => {
-  const { escolas, turmas, importarAlunosEmLote } = useAppStore();
+  const { escolas, turmas, alunos, importarAlunosEmLote } = useAppStore();
+
+  // Aviso rápido ao abrir a importação (pode fechar; volta a aparecer na próxima vez que abrir)
+  const [avisoAberto, setAvisoAberto] = useState(true);
+
+  // Histórico: agrupa os alunos pela data/hora da importação que os cadastrou/atualizou
+  const historicoImportacoes = React.useMemo(() => {
+    const grupos = new Map<string, { quando: string; por: string; arquivo: string; total: number }>();
+    for (const a of alunos) {
+      if (!a.importado_em) continue;
+      const g = grupos.get(a.importado_em) || { quando: a.importado_em, por: a.importado_por || '', arquivo: a.arquivo_importacao || '', total: 0 };
+      g.total++;
+      grupos.set(a.importado_em, g);
+    }
+    return [...grupos.values()].sort((x, y) => y.quando.localeCompare(x.quando)).slice(0, 5);
+  }, [alunos]);
+
+  const formatarDataHora = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+  };
+  const [importadoEm, setImportadoEm] = useState<string | undefined>(undefined);
   const [gerandoModelo, setGerandoModelo] = useState<FormatoModelo | null>(null);
   const handleBaixarModelo = async (formato: FormatoModelo) => {
     setGerandoModelo(formato);
@@ -130,11 +154,12 @@ export const ImportarView: React.FC = () => {
     }
 
     setImportando(true);
-    const resultado = await importarAlunosEmLote(validas);
+    const resultado = await importarAlunosEmLote(validas, arquivo?.name);
     setImportando(false);
 
     if (resultado.success) {
       setTotalImportados(resultado.totalImportados);
+      setImportadoEm(resultado.importadoEm);
       setImportadoSucesso(true);
       setPasso(4);
       confetti({
@@ -190,6 +215,46 @@ export const ImportarView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Aviso rápido */}
+      {avisoAberto && (
+        <div role="status" className="relative flex gap-3 p-4 pr-10 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 shadow-xs">
+          <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+          <div className="text-xs leading-relaxed space-y-1">
+            <p className="font-bold text-sm">Atenção antes de importar</p>
+            <p>Inclua a coluna <strong>Turno</strong> na planilha (Matutino, Vespertino, Noturno ou Integral). Sem ela, o aluno fica com o turno da turma ou como “não informado”.</p>
+            <p>O <strong>CID</strong> pode ter mais de um código na mesma célula, separados por vírgula (ex.: F84.0, F90.0).</p>
+            <p>Alunos já cadastrados são atualizados pelo <strong>código</strong>, sem duplicar. Reimportar a planilha com a coluna Turno corrige o turno de quem já está no sistema.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAvisoAberto(false)}
+            className="absolute top-2 right-2 w-8 h-8 inline-flex items-center justify-center rounded-lg hover:bg-amber-100"
+            aria-label="Fechar aviso"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Histórico das últimas importações (data, hora, quem e arquivo) */}
+      {passo === 1 && historicoImportacoes.length > 0 && (
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800 mb-2">
+            <History className="w-4 h-4 text-sky-600" /> Últimas importações
+          </p>
+          <ul className="divide-y divide-slate-100">
+            {historicoImportacoes.map(h => (
+              <li key={h.quando} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 text-xs">
+                <span className="font-semibold text-slate-800">{formatarDataHora(h.quando)}</span>
+                <span className="text-slate-500 min-w-0 truncate">
+                  {h.total} aluno{h.total === 1 ? '' : 's'}{h.por ? ` · por ${h.por}` : ''}{h.arquivo ? ` · ${h.arquivo}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Indicador de Passos */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -283,7 +348,7 @@ export const ImportarView: React.FC = () => {
               { key: 'idade', label: 'Idade Informada' },
               { key: 'sexo', label: 'Sexo (M/F)' },
               { key: 'turma', label: 'Turma' },
-              { key: 'turno', label: 'Turno (Manhã/Tarde/Noite/Integral)' },
+              { key: 'turno', label: 'Turno (Matutino/Vespertino/Noturno/Integral)' },
               { key: 'ciclo', label: 'Ciclo (1º, 2º ou 3º)' },
               { key: 'serie', label: 'Série / Ano' },
               { key: 'situacao_doc', label: 'Situação Documental (Laudo/Estudo)' },
@@ -473,6 +538,11 @@ export const ImportarView: React.FC = () => {
             <p className="text-xs text-slate-600 mt-1">
               Foram cadastrados e atualizados <strong>{totalImportados} estudantes</strong> da Educação Especial na base de dados da DRE Altamira.
             </p>
+            {importadoEm && (
+              <p className="text-xs text-slate-500 mt-1">
+                Importação registrada em <strong>{formatarDataHora(importadoEm)}</strong>{arquivo?.name ? <> · arquivo <strong>{arquivo.name}</strong></> : null}.
+              </p>
+            )}
           </div>
 
           <div className="pt-4 flex justify-center gap-3">

@@ -87,7 +87,7 @@ interface AppStoreContextType {
   alternarStatusUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
   excluirUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
   registrarLog: (acao: string, tabela: string, registroId?: string, detalhes?: Record<string, unknown>) => void;
-  importarAlunosEmLote: (linhasValidadas: any[]) => Promise<{ success: boolean; totalImportados: number; error?: string }>;
+  importarAlunosEmLote: (linhasValidadas: any[], arquivoNome?: string) => Promise<{ success: boolean; totalImportados: number; importadoEm?: string; error?: string }>;
 
   // Estado da conexão com o banco (Neon)
   carregando: boolean;
@@ -882,7 +882,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setTimeout(() => { api('auth/logout', { method: 'POST', body: {} }).catch(() => {}).finally(limparSessaoLocal); }, 150);
   }, [currentUser.id, currentUser.email, registrarLog, limparSessaoLocal]);
 
-  const importarAlunosEmLote = useCallback(async (linhasValidadas: any[]) => {
+  const importarAlunosEmLote = useCallback(async (linhasValidadas: any[], arquivoNome?: string) => {
     if (!ehNucleo) return { success: false, totalImportados: 0, error: 'Apenas o Núcleo pode importar planilhas' };
 
     const agora = new Date().toISOString();
@@ -937,6 +937,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const preenchidos = Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== '' && v !== undefined && v !== null));
       const vinculos = {
         escola_id: escolaId,
+        // registro de quando/quem/qual arquivo importou este aluno
+        importado_em: agora,
+        importado_por: currentUser.nome,
+        ...(arquivoNome ? { arquivo_importacao: arquivoNome } : {}),
         ...(turmaId ? { turma_id: turmaId } : {}),
         ...(profId ? { professor_aee_id: profId } : {}),
         ...(temAcomp ? { contrato_acompanhante: true, necessita_acompanhante: true } : {}),
@@ -959,9 +963,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setTurmasState(turmas);
     setProfissionaisState(profs);
     setAlunosState(alunos);
-    registrarLog('IMPORTACAO_EXCEL', 'alunos', undefined, { total });
-    return { success: total > 0, totalImportados: total, error: total ? undefined : 'Nenhuma linha válida.' };
-  }, [ehNucleo, currentUser.id, escolasState, turmasState, profissionaisState, alunosState, registrarLog]);
+    registrarLog('IMPORTACAO_EXCEL', 'alunos', undefined, { total, data_hora: agora, arquivo: arquivoNome || '' });
+    return { success: total > 0, totalImportados: total, importadoEm: agora, error: total ? undefined : 'Nenhuma linha válida.' };
+  }, [ehNucleo, currentUser.id, currentUser.nome, escolasState, turmasState, profissionaisState, alunosState, registrarLog]);
 
   const value = useMemo(() => ({
     isAuthenticated,

@@ -5,16 +5,16 @@ import type { TurnoTipo } from '../types';
  * Integral = estuda de manhã e de tarde.
  */
 export const OPCOES_TURNO: { valor: TurnoTipo; rotulo: string }[] = [
-  { valor: 'matutino', rotulo: 'Manhã' },
-  { valor: 'vespertino', rotulo: 'Tarde' },
-  { valor: 'noturno', rotulo: 'Noite' },
+  { valor: 'matutino', rotulo: 'Matutino' },
+  { valor: 'vespertino', rotulo: 'Vespertino' },
+  { valor: 'noturno', rotulo: 'Noturno' },
   { valor: 'integral', rotulo: 'Integral (manhã e tarde)' },
 ];
 
 export const ROTULO_TURNO_CURTO: Record<TurnoTipo, string> = {
-  matutino: 'Manhã',
-  vespertino: 'Tarde',
-  noturno: 'Noite',
+  matutino: 'Matutino',
+  vespertino: 'Vespertino',
+  noturno: 'Noturno',
   integral: 'Integral',
 };
 

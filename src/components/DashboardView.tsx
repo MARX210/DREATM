@@ -325,9 +325,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
     };
 
     const turnosCount: Record<string, number> = {
-      'Manhã': 0,
-      'Tarde': 0,
-      'Noite': 0,
+      'Matutino': 0,
+      'Vespertino': 0,
+      'Noturno': 0,
       'Integral': 0,
       'Não informado': 0,
     };
@@ -380,7 +380,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
       taxa: c.total > 0 ? Math.round((c.ok / c.total) * 100) : 0,
     }));
 
-    const CORES_TURNO: Record<string, string> = { 'Manhã': '#f59e0b', 'Tarde': '#0284c7', 'Noite': '#6366f1', 'Integral': '#10b981', 'Não informado': '#94a3b8' };
+    const CORES_TURNO: Record<string, string> = { 'Matutino': '#f59e0b', 'Vespertino': '#0284c7', 'Noturno': '#6366f1', 'Integral': '#10b981', 'Não informado': '#94a3b8' };
     const turnosData = Object.entries(turnosCount).map(([turno, valor]) => ({
       turno,
       valor,

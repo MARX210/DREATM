@@ -444,6 +444,14 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                 </div>
               </div>
 
+              {aluno?.importado_em && (
+                <p className="text-[11px] text-slate-500">
+                  Importado por planilha em <strong>{new Date(aluno.importado_em).toLocaleDateString('pt-BR')}</strong> às{' '}
+                  <strong>{new Date(aluno.importado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong>
+                  {aluno.importado_por ? ` por ${aluno.importado_por}` : ''}{aluno.arquivo_importacao ? ` (${aluno.arquivo_importacao})` : ''}
+                </p>
+              )}
+
               {/* Situação Documental, CID e Campos Condicionais (Regra 4.1) */}
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-4">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
