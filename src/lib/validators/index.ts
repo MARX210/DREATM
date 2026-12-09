@@ -1,3 +1,4 @@
+import { normalizarCids, cidsInvalidos } from '../cid';
 import { z } from 'zod';
 
 export const SituacaoDocSchema = z.enum(['com_laudo', 'estudo_de_caso', 'sem_laudo']);
@@ -6,14 +7,16 @@ export const PapelUsuarioSchema = z.enum(['nucleo_diretor', 'nucleo_tecnico', 'd
 export const StatusPdiSchema = z.enum(['rascunho', 'vigente', 'encerrado']);
 export const StatusOficioSchema = z.enum(['rascunho', 'emitido', 'enviado', 'respondido']);
 
-// Validador de formato de CID (ex.: F84.0, G80, F70, etc. ou vazio)
+// Validador de CID: aceita um ou mais códigos separados por vírgula (ex.: "F84.0, F90.0") ou vazio
 export const CidValidator = z.string()
   .trim()
-  .transform(val => val.toUpperCase())
-  .refine(
-    val => val === '' || /^[A-Z][0-9]{2}(\.[0-9]{1,2})?$/.test(val),
-    { message: 'Formato de CID inválido (ex.: F84.0, G80, F70)' }
-  )
+  .transform(val => normalizarCids(val))
+  .superRefine((val, ctx) => {
+    const invalidos = cidsInvalidos(val);
+    if (invalidos.length) {
+      ctx.addIssue({ code: 'custom', message: `CID com formato inválido: ${invalidos.join(', ')} (ex.: F84.0, G80, F70)` });
+    }
+  })
   .optional();
 
 export const AlunoSchema = z.object({
@@ -30,6 +33,7 @@ export const AlunoSchema = z.object({
   serie: z.string().optional().nullable(),
   situacao_doc: SituacaoDocSchema,
   cid: CidValidator,
+  turno: z.enum(['matutino', 'vespertino', 'noturno', 'integral', '']).optional().nullable(),
   numero_processo: z.string().optional().nullable(),
   contrato_acompanhante: z.boolean().default(false),
   necessita_professor_aee: z.boolean().default(true),

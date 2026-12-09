@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { normalizarTurno, ROTULO_TURNO_DOC } from '../lib/turno';
 import { useAppStore } from '../lib/store';
 import { Turma, TurnoTipo } from '../types';
 import { StatusBadge } from './StatusBadge';
@@ -104,7 +105,7 @@ export const TurmasView: React.FC = () => {
                   <span className="text-xs font-black text-slate-900 text-base">{turma.nome}</span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 capitalize">
-                      {turma.turno}
+                      {normalizarTurno(turma.turno) ? ROTULO_TURNO_DOC[normalizarTurno(turma.turno) as keyof typeof ROTULO_TURNO_DOC] : 'Turno não informado'}
                     </span>
                     <button
                       type="button"
@@ -204,14 +205,15 @@ export const TurmasView: React.FC = () => {
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Turno</label>
                   <select
-                    value={formData.turno}
+                    value={normalizarTurno(formData.turno) || ''}
                     onChange={(e) => setFormData({ ...formData, turno: e.target.value as TurnoTipo })}
                     className="w-full rounded-lg border border-slate-200 p-2"
                   >
+                    <option value="">Não informado</option>
                     <option value="matutino">Matutino</option>
                     <option value="vespertino">Vespertino</option>
                     <option value="noturno">Noturno</option>
-                    <option value="integral">Integral</option>
+                    <option value="integral">Integral (manhã e tarde)</option>
                   </select>
                 </div>
 

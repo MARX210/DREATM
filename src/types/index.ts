@@ -121,7 +121,10 @@ export interface Aluno {
   ciclo?: 1 | 2 | 3 | null;
   serie?: string;
   situacao_doc: SituacaoDoc;
+  /** Um ou mais CIDs separados por vírgula (ex.: "F84.0, F90.0") */
   cid?: string;
+  /** Turno em que o aluno estuda no ensino regular (se vazio, usa o da turma) */
+  turno?: TurnoTipo | '';
   numero_processo?: string;
   contrato_acompanhante: boolean;
   necessita_professor_aee: boolean;
@@ -145,6 +148,8 @@ export interface AlunoComStatus extends Aluno {
   escola_nome?: string;
   escola_municipio?: string;
   turma_nome?: string;
+  /** Turno efetivo (do aluno ou, se vazio, da turma) */
+  turno_efetivo?: TurnoTipo | '';
   professor_nome?: string;
   acompanhante_nome?: string;
   idade_calculada?: number;

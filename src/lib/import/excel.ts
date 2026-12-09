@@ -1,3 +1,5 @@
+import { extrairCidsDeTexto } from '../cid';
+import { normalizarTurno, ROTULO_TURNO_CURTO } from '../turno';
 import * as XLSX from 'xlsx';
 import { lerArquivoImportacao } from './lerArquivoImportacao';
 import { Aluno, Escola, Turma, Profissional, SituacaoDoc, SexoTipo } from '../../types';
@@ -10,6 +12,7 @@ export interface ColumnMapping {
   idade: string;
   sexo: string;
   turma: string;
+  turno: string;
   ciclo: string;
   serie: string;
   situacao_doc: string;
@@ -118,9 +121,10 @@ export function normalizarSituacaoDoc(val: any): SituacaoDoc {
   return 'sem_laudo';
 }
 
+/** Um ou mais CIDs: "F84.0 / F90" ou "F84.0 e F90 (TDAH)" viram "F84.0, F90". */
 export function normalizarCid(val: any): string {
   if (!val) return '';
-  return String(val).trim().toUpperCase();
+  return extrairCidsDeTexto(val);
 }
 
 /**
@@ -156,6 +160,7 @@ export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
   const escola_nome = achar(['escola', 'unidade escolar', 'unidade', 'colegio']);
   const idade = achar(['idade', 'anos']);
   const sexo = achar(['sexo', 'genero']);
+  const turno = achar(['turno que estuda', 'turno do aluno', 'turno', 'periodo']);
   const turma = achar(['turma', 'classe', 'sala']);
   const ciclo = achar(['ciclo']);
   const serie = achar(['serie', 'ano escolar', 'ano serie', 'etapa']);
@@ -163,7 +168,7 @@ export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
   const observacoes = achar(['observac*', 'obs', 'detalhes']);
 
   return {
-    codigo, nome, escola_nome, data_nascimento, idade, sexo, turma, ciclo, serie, situacao_doc, cid,
+    codigo, nome, escola_nome, data_nascimento, idade, sexo, turma, turno, ciclo, serie, situacao_doc, cid,
     numero_processo, contrato_acompanhante, necessita_professor, necessita_acompanhante, professor_aee, acompanhante, observacoes,
   };
 }
@@ -233,6 +238,7 @@ export function validarLinha(row: Record<string, any>, mapping: ColumnMapping, e
       idade_informada: isNaN(Number(idadeInformada)) ? undefined : idadeInformada,
       sexo: normalizarSexo(getVal('sexo')),
       turma_nome: String(getVal('turma') || '').trim(),
+      turno: normalizarTurno(getVal('turno')),
       ciclo: normalizarCiclo(getVal('ciclo')),
       serie: String(getVal('serie') || '').trim(),
       situacao_doc,
@@ -264,10 +270,11 @@ export function baixarPlanilhaModelo() {
       'Idade': 16,
       'Sexo': 'M',
       'Turma': '101-M',
+      'Turno': 'Manhã',
       'Ciclo': '2º Ciclo',
       'Série': '1ª Série EM',
       'Situação Documental': 'Com Laudo',
-      'CID': 'F84.0',
+      'CID': 'F84.0, F90.0',
       'Nº Processo': 'PROC-2026/0890',
       'Tem Acompanhante': 'Sim',
       'Necessita Professor AEE': 'Sim',
@@ -283,7 +290,8 @@ export function baixarPlanilhaModelo() {
       'Data de Nascimento': '22/09/2011',
       'Idade': 15,
       'Sexo': 'F',
-      'Turma': '901-M',
+      'Turma': '901-T',
+      'Turno': 'Tarde',
       'Ciclo': '1º Ciclo',
       'Série': '9º Ano',
       'Situação Documental': 'Estudo de Caso',
@@ -304,6 +312,7 @@ export function baixarPlanilhaModelo() {
       'Idade': 17,
       'Sexo': 'M',
       'Turma': '301-N',
+      'Turno': 'Noite',
       'Ciclo': '3º Ciclo',
       'Série': '3ª Série EM',
       'Situação Documental': 'Com Laudo',
@@ -333,6 +342,7 @@ export function exportarAlunosExcel(alunos: any[], nomeArquivo = 'Alunos_AEE_SED
     'Nome': a.nome,
     'Escola': a.escola_nome || '',
     'Turma': a.turma_nome || '',
+    'Turno': a.turno_efetivo ? ROTULO_TURNO_CURTO[a.turno_efetivo as keyof typeof ROTULO_TURNO_CURTO] : '',
     'Série': a.serie || '',
     'Ciclo': a.ciclo ? `${a.ciclo}º Ciclo` : '',
     'Data Nasc.': a.data_nascimento || '',

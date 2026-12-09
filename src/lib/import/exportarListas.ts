@@ -2,6 +2,7 @@
  * Exportação da listagem de alunos em vários formatos, com colunas organizadas e rótulos em português.
  */
 import * as XLSX from 'xlsx';
+import { ROTULO_TURNO_CURTO } from '../turno';
 import { STATUS_SEMAFORO_CONFIG } from '../status';
 import { imprimirHtml } from '../documentos/imprimirDocumento';
 import { baixarBlob, nomeArquivoSeguro } from '../documentos/exportarDocumento';
@@ -26,6 +27,7 @@ function linhasAlunos(alunos: any[]) {
     'Escola': a.escola_nome || '',
     'Município': a.escola_municipio || '',
     'Turma': a.turma_nome || '',
+    'Turno': a.turno_efetivo ? ROTULO_TURNO_CURTO[a.turno_efetivo as keyof typeof ROTULO_TURNO_CURTO] : '',
     'Série': a.serie || '',
     'Ciclo': a.ciclo ? `${a.ciclo}º Ciclo` : '',
     'Data de Nascimento': a.data_nascimento ? new Date(a.data_nascimento + 'T12:00:00').toLocaleDateString('pt-BR') : '',
@@ -59,7 +61,7 @@ function planilha(linhas: Record<string, unknown>[]) {
 const escapar = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function htmlRelatorio(linhas: Record<string, unknown>[], titulo: string) {
-  const colunas = ['Código', 'Nome do Aluno', 'Escola', 'Turma', 'Situação Documental', 'CID', 'Status do Atendimento', 'Professor(a) de AEE', 'Acompanhante', 'PEI Pendente'];
+  const colunas = ['Código', 'Nome do Aluno', 'Escola', 'Turma', 'Turno', 'Situação Documental', 'CID', 'Status do Atendimento', 'Professor(a) de AEE', 'Acompanhante', 'PEI Pendente'];
   const data = new Date().toLocaleString('pt-BR');
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapar(titulo)}</title>
 <style>

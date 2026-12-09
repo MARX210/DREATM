@@ -18,16 +18,16 @@ export const FORMATOS_MODELO: { formato: FormatoModelo; rotulo: string; detalhe:
 const NOME = 'Modelo_Importacao_AEE_Conecta';
 
 /** Colunas principais (Word e PDF). Os títulos são os mesmos que o sistema reconhece na importação. */
-const COLUNAS = ['Código Aluno', 'Nome do Aluno', 'Escola', 'Data de Nascimento', 'Sexo', 'Turma', 'Série', 'Situação Documental', 'CID', 'Tem Acompanhante', 'Professor AEE', 'Observações'];
-const LARGURAS = [9, 14, 14, 9, 5, 6, 7, 9, 6, 11, 11, 12]; // proporções
+const COLUNAS = ['Código Aluno', 'Nome do Aluno', 'Escola', 'Data de Nascimento', 'Sexo', 'Turma', 'Turno', 'Série', 'Situação Documental', 'CID', 'Tem Acompanhante', 'Professor AEE', 'Observações'];
+const LARGURAS = [9, 14, 14, 9, 5, 6, 6, 7, 9, 8, 11, 11, 12]; // proporções
 
 const EXEMPLOS: string[][] = [
-  ['ALU-ALT-101', 'Arthur Miguel dos Santos', 'EEEM Polivalente de Altamira', '15/04/2010', 'M', '101-M', '1ª Série EM', 'Com Laudo', 'F84.0', 'Sim', 'Profª. Lúcia dos Anjos Ribeiro', 'Acompanhamento em SRM'],
-  ['ALU-ALT-102', 'Maria Eduarda Ferreira Lima', 'EEEM Profª. Maria de Lourdes Rocha', '22/09/2011', 'F', '901-M', '9º Ano', 'Estudo de Caso', '', 'Não', '', 'Precisa de professor de AEE'],
+  ['ALU-ALT-101', 'Arthur Miguel dos Santos', 'EEEM Polivalente de Altamira', '15/04/2010', 'M', '101-M', 'Manhã', '1ª Série EM', 'Com Laudo', 'F84.0, F90.0', 'Sim', 'Profª. Lúcia dos Anjos Ribeiro', 'Acompanhamento em SRM'],
+  ['ALU-ALT-102', 'Maria Eduarda Ferreira Lima', 'EEEM Profª. Maria de Lourdes Rocha', '22/09/2011', 'F', '901-T', 'Tarde', '9º Ano', 'Estudo de Caso', '', 'Não', '', 'Precisa de professor de AEE'],
 ];
 const LINHAS_EM_BRANCO = 8;
 
-const ORIENTACAO = 'Apague as linhas de exemplo antes de importar. Situação Documental: Com Laudo, Estudo de Caso ou Sem Laudo. Sexo: M ou F. Tem Acompanhante: Sim, Não ou Não precisa.';
+const ORIENTACAO = 'Apague as linhas de exemplo antes de importar. Situação Documental: Com Laudo, Estudo de Caso ou Sem Laudo. Sexo: M ou F. Turno: Manhã, Tarde, Noite ou Integral. CID: pode ter mais de um, separado por vírgula (ex.: F84.0, F90.0). Tem Acompanhante: Sim, Não ou Não precisa.';
 
 function baixar(blob: Blob, nome: string) {
   const url = URL.createObjectURL(blob);

@@ -3,6 +3,9 @@ import { useAppStore } from '../lib/store';
 import { AlunoComStatus, Aluno, SituacaoDoc, SexoTipo, TipoDocumento, TIPOS_DOCUMENTO, rotuloTipoDocumento } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { CamposAcompanhante } from './CamposAcompanhante';
+import { CamposCid } from './CamposCid';
+import { OPCOES_TURNO, normalizarTurno, ROTULO_TURNO_CURTO } from '../lib/turno';
+import { normalizarCids } from '../lib/cid';
 import { AlunoSchema, CidValidator } from '../lib/validators';
 import { imprimirHtml } from '../lib/documentos/imprimirDocumento';
 import { gerarHtmlPEI } from '../lib/documentos/geradorHtmlPEI';
@@ -75,7 +78,8 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     ciclo: aluno?.ciclo || 1,
     serie: aluno?.serie || '',
     situacao_doc: aluno?.situacao_doc || 'com_laudo',
-    cid: aluno?.cid || '',
+    cid: normalizarCids(aluno?.cid || ''),
+    turno: normalizarTurno(aluno?.turno) || normalizarTurno(turmas.find(t => t.id === aluno?.turma_id)?.turno),
     numero_processo: aluno?.numero_processo || '',
     contrato_acompanhante: aluno?.contrato_acompanhante ?? false,
     necessita_professor_aee: aluno?.necessita_professor_aee ?? true,
@@ -112,7 +116,8 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     // Validação Zod
     const validacao = AlunoSchema.safeParse({
       ...formData,
-      cid: formData.cid ? formData.cid.toUpperCase().trim() : '',
+      cid: normalizarCids(formData.cid || ''),
+      turno: formData.turno || '',
     });
 
     if (!validacao.success) {
@@ -124,6 +129,8 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     setSalvando(true);
     const res = await salvarAluno({
       ...formData,
+      cid: normalizarCids(formData.cid || ''),
+      turno: formData.turno || '',
       turma_id: formData.turma_id || null,
       professor_aee_id: formData.professor_aee_id || null,
       acompanhante_id: formData.acompanhante_id || null,
@@ -370,7 +377,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Escola */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Escola *</label>
@@ -393,12 +400,32 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                   <select
                     disabled={!editando}
                     value={formData.turma_id || ''}
-                    onChange={(e) => setFormData({ ...formData, turma_id: e.target.value })}
+                    onChange={(e) => {
+                      const turmaEscolhida = turmasDisponiveis.find(t => t.id === e.target.value);
+                      // se o turno do aluno ainda não foi marcado, usa o turno da turma
+                      setFormData({ ...formData, turma_id: e.target.value, turno: formData.turno || normalizarTurno(turmaEscolhida?.turno) });
+                    }}
                     className="w-full text-xs rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-sky-500"
                   >
                     <option value="">Sem Turma Cadastrada</option>
                     {turmasDisponiveis.map((t) => (
-                      <option key={t.id} value={t.id}>{t.nome} ({t.turno})</option>
+                      <option key={t.id} value={t.id}>{t.nome}{normalizarTurno(t.turno) ? ` (${ROTULO_TURNO_CURTO[normalizarTurno(t.turno) as keyof typeof ROTULO_TURNO_CURTO]})` : ''}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Turno em que o aluno estuda */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Turno que estuda</label>
+                  <select
+                    disabled={!editando}
+                    value={formData.turno || ''}
+                    onChange={(e) => setFormData({ ...formData, turno: e.target.value as Aluno['turno'] })}
+                    className="w-full text-xs rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-sky-500"
+                  >
+                    <option value="">Não informado</option>
+                    {OPCOES_TURNO.map(o => (
+                      <option key={o.valor} value={o.valor}>{o.rotulo}</option>
                     ))}
                   </select>
                 </div>
@@ -438,17 +465,14 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     </select>
                   </div>
 
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Código CID (Opcional)
+                      CID(s) do aluno (opcional)
                     </label>
-                    <input
-                      type="text"
+                    <CamposCid
                       disabled={!editando}
-                      value={formData.cid || ''}
-                      onChange={(e) => setFormData({ ...formData, cid: e.target.value.toUpperCase() })}
-                      placeholder="Ex.: F84.0, G80, F70"
-                      className="w-full text-xs rounded-lg border border-slate-200 p-2 bg-white focus:ring-2 focus:ring-sky-500 uppercase font-bold text-slate-800"
+                      valor={formData.cid || ''}
+                      onChange={(cid) => setFormData({ ...formData, cid })}
                     />
                   </div>
 

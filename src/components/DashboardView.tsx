@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { separarCids } from '../lib/cid';
+import { turnoDoAluno, ROTULO_TURNO_CURTO } from '../lib/turno';
 import { useAppStore } from '../lib/store';
 import { StatusAtendimento, MUNICIPIOS_DRE } from '../types';
 import { STATUS_SEMAFORO_CONFIG } from '../lib/status';
@@ -172,33 +174,42 @@ export const DashboardView: React.FC<DashboardProps> = ({
       'Outros / Em Investigação': { total: 0, ok: 0, pendente: 0, cor: '#94a3b8' },
     };
 
+    // Um aluno pode ter mais de um CID: ele entra em cada categoria correspondente (sem repetir na mesma)
+    const categoriaDoCid = (c: string): string | null => {
+      if (c.startsWith('F84') || c.startsWith('6A02')) return 'TEA (Autismo)';
+      if (/^F7[0-9]/.test(c) || c.startsWith('6A00')) return 'Deficiência Intelectual';
+      if (/^G8[0-3]/.test(c)) return 'Deficiência Física / Paralisia';
+      if (/^H5[0-4]/.test(c)) return 'Deficiência Visual / Baixa Visão';
+      if (/^H9[01]/.test(c)) return 'Deficiência Auditiva / Surdez';
+      if (c.startsWith('Q90')) return 'Síndrome de Down';
+      if (c.startsWith('F90') || c.startsWith('6A05')) return 'TDAH / Neurodesenvolvimento';
+      return null;
+    };
+    const categoriaDaObservacao = (o: string): string | null => {
+      if (o.includes('TEA') || o.includes('AUTISMO') || o.includes('ASPERGER')) return 'TEA (Autismo)';
+      if (o.includes('INTELECTUAL') || o.includes('DI ')) return 'Deficiência Intelectual';
+      if (o.includes('PARALISIA') || o.includes('FÍSICA') || o.includes('MOTORA') || o.includes('CADEIRANTE')) return 'Deficiência Física / Paralisia';
+      if (o.includes('VISUAL') || o.includes('CEGUEIRA') || o.includes('BAIXA VISÃO')) return 'Deficiência Visual / Baixa Visão';
+      if (o.includes('AUDITIV') || o.includes('SURDEZ') || o.includes('SURDO')) return 'Deficiência Auditiva / Surdez';
+      if (o.includes('DOWN')) return 'Síndrome de Down';
+      if (o.includes('TDAH') || o.includes('HIPERATIVIDADE')) return 'TDAH / Neurodesenvolvimento';
+      if (o.includes('MÚLTIPLA') || o.includes('MULTIPLA')) return 'Deficiências Múltiplas';
+      return null;
+    };
+
     alunosFiltrados.forEach(a => {
-      const c = (a.cid || '').toUpperCase();
-      const o = (a.observacoes || '').toUpperCase();
       const isOk = a.status_atendimento === 'ok';
-
-      let chave = 'Outros / Em Investigação';
-      if (c.includes('F84') || c.includes('11.602') || o.includes('TEA') || o.includes('AUTISMO') || o.includes('ASPERGER')) {
-        chave = 'TEA (Autismo)';
-      } else if (c.includes('F7') || c.includes('F70') || c.includes('F71') || c.includes('F72') || c.includes('F79') || o.includes('INTELECTUAL') || o.includes('DI ')) {
-        chave = 'Deficiência Intelectual';
-      } else if (c.includes('G80') || c.includes('G81') || c.includes('G82') || o.includes('PARALISIA') || o.includes('FÍSICA') || o.includes('MOTORA') || o.includes('CADEIRANTE')) {
-        chave = 'Deficiência Física / Paralisia';
-      } else if (c.includes('H54') || c.includes('H52') || o.includes('VISUAL') || o.includes('CEGUEIRA') || o.includes('BAIXA VISÃO') || o.includes('MIOPIA')) {
-        chave = 'Deficiência Visual / Baixa Visão';
-      } else if (c.includes('H90') || c.includes('H91') || o.includes('AUDITIV') || o.includes('SURDEZ') || o.includes('SURDO')) {
-        chave = 'Deficiência Auditiva / Surdez';
-      } else if (c.includes('Q90') || o.includes('DOWN')) {
-        chave = 'Síndrome de Down';
-      } else if (c.includes('F90') || o.includes('TDAH') || o.includes('HIPERATIVIDADE')) {
-        chave = 'TDAH / Neurodesenvolvimento';
-      } else if (o.includes('MÚLTIPLA') || o.includes('MULTIPLA')) {
-        chave = 'Deficiências Múltiplas';
+      const chaves = new Set<string>();
+      separarCids(a.cid).forEach(c => { const k = categoriaDoCid(c); if (k) chaves.add(k); });
+      if (chaves.size === 0) {
+        const k = categoriaDaObservacao((a.observacoes || '').toUpperCase());
+        chaves.add(k || 'Outros / Em Investigação');
       }
-
-      agrupado[chave].total++;
-      if (isOk) agrupado[chave].ok++;
-      else agrupado[chave].pendente++;
+      chaves.forEach(chave => {
+        agrupado[chave].total++;
+        if (isOk) agrupado[chave].ok++;
+        else agrupado[chave].pendente++;
+      });
     });
 
     return Object.entries(agrupado)
@@ -318,6 +329,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
       'Tarde': 0,
       'Noite': 0,
       'Integral': 0,
+      'Não informado': 0,
     };
 
     const faixasEtariasCount: Record<string, number> = {
@@ -342,16 +354,10 @@ export const DashboardView: React.FC<DashboardProps> = ({
       ciclosCount[cicloKey].total++;
       if (a.status_atendimento === 'ok') ciclosCount[cicloKey].ok++;
 
-      // Turno
+      // Turno: o marcado no cadastro do aluno; se não tiver, o da turma; senão "Não informado"
       const turma = a.turma_id ? turmaMap.get(a.turma_id) : null;
-      const turnoNome = turma?.turno || 'Tarde';
-      const turnoPadrao = (turnoNome.includes('Manhã') || turnoNome.includes('Matutino'))
-        ? 'Manhã'
-        : (turnoNome.includes('Noite') || turnoNome.includes('Noturno'))
-          ? 'Noite'
-          : turnoNome.includes('Integral')
-            ? 'Integral'
-            : 'Tarde';
+      const turnoCod = turnoDoAluno(a, turma);
+      const turnoPadrao = turnoCod ? ROTULO_TURNO_CURTO[turnoCod] : 'Não informado';
       turnosCount[turnoPadrao] = (turnosCount[turnoPadrao] || 0) + 1;
 
       // Idade
@@ -374,9 +380,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
       taxa: c.total > 0 ? Math.round((c.ok / c.total) * 100) : 0,
     }));
 
+    const CORES_TURNO: Record<string, string> = { 'Manhã': '#f59e0b', 'Tarde': '#0284c7', 'Noite': '#6366f1', 'Integral': '#10b981', 'Não informado': '#94a3b8' };
     const turnosData = Object.entries(turnosCount).map(([turno, valor]) => ({
       turno,
       valor,
+      cor: CORES_TURNO[turno] || '#0284c7',
     })).filter(t => t.valor > 0);
 
     const faixasData = Object.entries(faixasEtariasCount).map(([faixa, total]) => ({
@@ -1172,14 +1180,24 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <XAxis dataKey="turno" tick={{ fontSize: 10, fill: '#334155' }} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
                     <Tooltip />
-                    <Bar dataKey="valor" name="Alunos" fill="#0284c7" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="valor" name="Alunos" fill="#0284c7" radius={[4, 4, 0, 0]}>
+                      {dadosGraficoCiclosTurnos.turnosData.map((entry, index) => (
+                        <Cell key={`cell-turno-${index}`} fill={entry.cor} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
             <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-              Turno da Tarde e Manhã concentram o maior volume de SRM.
+              {(() => {
+                const informados = dadosGraficoCiclosTurnos.turnosData.filter(t => t.turno !== 'Não informado');
+                const semTurno = dadosGraficoCiclosTurnos.turnosData.find(t => t.turno === 'Não informado')?.valor || 0;
+                if (!informados.length) return semTurno ? `${semTurno} aluno(s) sem turno informado.` : 'Nenhum aluno cadastrado.';
+                const maior = [...informados].sort((a, b) => b.valor - a.valor)[0];
+                return `Maior concentração no turno: ${maior.turno} (${maior.valor} aluno${maior.valor === 1 ? '' : 's'}).${semTurno ? ` ${semTurno} sem turno informado.` : ''}`;
+              })()}
             </div>
           </div>
 

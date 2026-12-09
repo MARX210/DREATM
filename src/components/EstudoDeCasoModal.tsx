@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { temCid } from '../lib/cid';
+import { turnoDoAluno, contraturno, ROTULO_TURNO_DOC } from '../lib/turno';
 import { useAppStore } from '../lib/store';
 import { AlunoComStatus, EstudoDeCaso, IndicadorAvaliacao } from '../types';
 import { gerarHtmlEstudoDeCaso } from '../lib/documentos/geradorHtmlEstudoDeCaso';
@@ -58,6 +60,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
   // Escola do aluno
   const escolaAluno = escolas.find(e => e.id === aluno.escola_id);
   const turmaAluno = turmas.find(t => t.id === aluno.turma_id);
+  const turnoAlunoCod = turnoDoAluno(aluno, turmaAluno);
 
   // Inicializa formulário com dados existentes ou template preenchido
   const [formData, setFormData] = useState<EstudoDeCaso>(() => {
@@ -107,7 +110,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         telefone_diretor: escolaAluno?.telefone || '',
         ano_etapa: aluno.serie || '',
         turma: turmaAluno?.nome || '',
-        turno: turmaAluno?.turno === 'M' ? 'Matutino' : turmaAluno?.turno === 'V' ? 'Vespertino' : turmaAluno?.turno === 'N' ? 'Noturno' : 'Integral',
+        turno: turnoAlunoCod ? ROTULO_TURNO_DOC[turnoAlunoCod] : '',
         quantitativo_estudantes: 30,
       },
       escola_2_aee: {
@@ -120,28 +123,28 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         ano_ingresso: new Date().getFullYear(),
         idade: String(aluno.idade_calculada || aluno.idade_informada || ''),
         turma: 'Atendimento Educacional Especializado (AEE)',
-        turno: turmaAluno?.turno === 'M' ? 'Vespertino' : 'Matutino',
+        turno: contraturno(turnoAlunoCod),
         quantitativo_turma: 10,
       },
       historico_escolar: {
         antecedentes_relevantes: '',
       },
       avaliacao_inicial: {
-        deficiencia_intelectual: aluno.cid?.startsWith('F7') || false,
+        deficiencia_intelectual: temCid(aluno.cid, 'F7') || false,
         deficiencia_auditiva: '',
-        surdez: aluno.cid?.startsWith('H90') || false,
+        surdez: temCid(aluno.cid, 'H90') || false,
         surdez_faz_uso_libras: '',
-        deficiencia_visual: aluno.cid?.startsWith('H54') ? 'baixa_visao' : '',
+        deficiencia_visual: temCid(aluno.cid, 'H54') ? 'baixa_visao' : '',
         surdocegueira: false,
-        deficiencia_fisica: aluno.cid?.startsWith('G80') || false,
+        deficiencia_fisica: temCid(aluno.cid, 'G80') || false,
         deficiencia_multipla: false,
         deficiencia_multipla_especifique: '',
-        tea: aluno.cid?.startsWith('F84') || false,
+        tea: temCid(aluno.cid, 'F84') || false,
         altas_habilidades_superdotacao: false,
         dislexia: false,
         discalculia: false,
         disgrafia: false,
-        tdah: aluno.cid?.startsWith('F90') || false,
+        tdah: temCid(aluno.cid, 'F90') || false,
         tpac: false,
         tda: false,
         outros_transtornos: '',
@@ -231,9 +234,9 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         professor_bilingue: false,
         professor_libras: false,
         professor_portugues_surdos: false,
-        tradutor_interprete_libras: aluno.cid?.startsWith('H90') || false,
+        tradutor_interprete_libras: temCid(aluno.cid, 'H90') || false,
         guia_interprete: false,
-        braillista: aluno.cid?.startsWith('H54') || false,
+        braillista: temCid(aluno.cid, 'H54') || false,
         acompanhante_especializado: aluno.necessita_acompanhante,
       },
       plano_atendimento: {

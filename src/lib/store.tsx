@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import { normalizarCids } from './cid';
+import { normalizarTurno, turnoDoAluno } from './turno';
 import { 
   Escola, 
   Profile, 
@@ -279,6 +281,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const escolaMap = new Map(escolasState.map(e => [e.id, e.nome]));
     const escolaMuniMap = new Map(escolasState.map(e => [e.id, e.municipio]));
     const turmaMap = new Map(turmasState.map(t => [t.id, t.nome]));
+    const turmaTurnoMap = new Map(turmasState.map(t => [t.id, t.turno]));
     const profMap = new Map(profissionaisState.map(p => [p.id, p.nome]));
 
     return baseAlunos.map(a => {
@@ -296,6 +299,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         escola_nome: escolaMap.get(a.escola_id) || 'Escola não identificada',
         escola_municipio: escolaMuniMap.get(a.escola_id) || 'Altamira',
         turma_nome: a.turma_id ? turmaMap.get(a.turma_id) || 'Sem Turma' : 'Sem Turma',
+        turno_efetivo: turnoDoAluno(a, a.turma_id ? { turno: turmaTurnoMap.get(a.turma_id) } : null),
         professor_nome: a.professor_aee_id ? profMap.get(a.professor_aee_id) : undefined,
         acompanhante_nome: a.acompanhante_id ? profMap.get(a.acompanhante_id) : undefined,
         idade_calculada,
@@ -354,7 +358,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           ciclo: dados.ciclo || 1,
           serie: dados.serie || '',
           situacao_doc: dados.situacao_doc || 'sem_laudo',
-          cid: dados.cid?.toUpperCase() || '',
+          cid: normalizarCids(dados.cid || ''),
+          turno: dados.turno || '',
           numero_processo: dados.numero_processo || '',
           contrato_acompanhante: Boolean(dados.contrato_acompanhante),
           necessita_professor_aee: dados.necessita_professor_aee !== undefined ? dados.necessita_professor_aee : true,
@@ -905,10 +910,16 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (turma_nome) {
         let t = turmas.find(x => x.escola_id === escolaId && (mesma(x.nome, turma_nome) || mesma(x.codigo, turma_nome)));
         if (!t) {
-          t = { id: generateUUID(), escola_id: escolaId, codigo: turma_nome, nome: turma_nome, turno: 'matutino', ano_letivo: new Date().getFullYear(), created_at: agora } as Turma;
+          // turma nova: usa o turno informado na planilha (não presume "manhã")
+          t = { id: generateUUID(), escola_id: escolaId, codigo: turma_nome, nome: turma_nome, turno: dados.turno || '', ano_letivo: new Date().getFullYear(), created_at: agora } as Turma;
           turmas.push(t);
         }
         turmaId = t.id;
+        // turma que já existia sem turno: completa com o turno da planilha
+        if (!normalizarTurno(t.turno) && dados.turno) {
+          const atualizada = { ...t, turno: dados.turno } as Turma;
+          turmas[turmas.indexOf(t)] = atualizada;
+        }
       }
 
       let profId: string | null = null;
