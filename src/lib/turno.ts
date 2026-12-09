@@ -5,24 +5,24 @@ import type { TurnoTipo } from '../types';
  * Integral = estuda de manhã e de tarde.
  */
 export const OPCOES_TURNO: { valor: TurnoTipo; rotulo: string }[] = [
-  { valor: 'matutino', rotulo: 'Matutino' },
-  { valor: 'vespertino', rotulo: 'Vespertino' },
-  { valor: 'noturno', rotulo: 'Noturno' },
+  { valor: 'matutino', rotulo: 'Manhã' },
+  { valor: 'vespertino', rotulo: 'Tarde' },
+  { valor: 'noturno', rotulo: 'Noite' },
   { valor: 'integral', rotulo: 'Integral (manhã e tarde)' },
 ];
 
 export const ROTULO_TURNO_CURTO: Record<TurnoTipo, string> = {
-  matutino: 'Matutino',
-  vespertino: 'Vespertino',
-  noturno: 'Noturno',
+  matutino: 'Manhã',
+  vespertino: 'Tarde',
+  noturno: 'Noite',
   integral: 'Integral',
 };
 
 export const ROTULO_TURNO_DOC: Record<TurnoTipo, string> = {
-  matutino: 'Matutino',
-  vespertino: 'Vespertino',
-  noturno: 'Noturno',
-  integral: 'Integral',
+  matutino: 'Manhã',
+  vespertino: 'Tarde',
+  noturno: 'Noite',
+  integral: 'Integral (manhã e tarde)',
 };
 
 /** Converte qualquer escrita (Manhã, MATUTINO, M, tarde, Vesp., Noite, Integral...) para o código padrão. */
@@ -44,8 +44,8 @@ export function turnoDoAluno(aluno: { turno?: unknown }, turma?: { turno?: unkno
 
 /** Contraturno do AEE (sala de recursos) a partir do turno do aluno. */
 export function contraturno(turno: TurnoTipo | ''): string {
-  if (turno === 'matutino') return 'Vespertino';
-  if (turno === 'vespertino') return 'Matutino';
-  if (turno === 'noturno') return 'Matutino ou Vespertino';
+  if (turno === 'matutino') return 'Tarde';
+  if (turno === 'vespertino') return 'Manhã';
+  if (turno === 'noturno') return 'Manhã ou Tarde';
   return 'Contraturno';
 }

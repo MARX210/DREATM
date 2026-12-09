@@ -222,7 +222,7 @@ export const ImportarView: React.FC = () => {
           <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
           <div className="text-xs leading-relaxed space-y-1">
             <p className="font-bold text-sm">Atenção antes de importar</p>
-            <p>Inclua a coluna <strong>Turno</strong> na planilha (Matutino, Vespertino, Noturno ou Integral). Sem ela, o aluno fica com o turno da turma ou como “não informado”.</p>
+            <p>Inclua a coluna <strong>Turno</strong> na planilha (Manhã, Tarde, Noite ou Integral). Sem ela, o aluno fica com o turno da turma ou como “não informado”.</p>
             <p>O <strong>CID</strong> pode ter mais de um código na mesma célula, separados por vírgula (ex.: F84.0, F90.0).</p>
             <p>Alunos já cadastrados são atualizados pelo <strong>código</strong>, sem duplicar. Reimportar a planilha com a coluna Turno corrige o turno de quem já está no sistema.</p>
           </div>
@@ -348,7 +348,7 @@ export const ImportarView: React.FC = () => {
               { key: 'idade', label: 'Idade Informada' },
               { key: 'sexo', label: 'Sexo (M/F)' },
               { key: 'turma', label: 'Turma' },
-              { key: 'turno', label: 'Turno (Matutino/Vespertino/Noturno/Integral)' },
+              { key: 'turno', label: 'Turno (Manhã/Tarde/Noite/Integral)' },
               { key: 'ciclo', label: 'Ciclo (1º, 2º ou 3º)' },
               { key: 'serie', label: 'Série / Ano' },
               { key: 'situacao_doc', label: 'Situação Documental (Laudo/Estudo)' },

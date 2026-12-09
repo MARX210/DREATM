@@ -14,11 +14,15 @@ export function separarCids(valor: unknown): string[] {
   const texto = String(valor)
     .toUpperCase()
     .replace(/CID[\s-]*(10|11)?\s*[:\-]?/g, ' ') // remove prefixos "CID", "CID-10:", "CID 11"
+    .replace(/\b([A-Z][0-9]{2}),([0-9]{1,2})\b/g, '$1.$2') // "F84,0" -> "F84.0"
     .replace(/\s+E\s+/g, ',');
   const vistos = new Set<string>();
   const lista: string[] = [];
   for (const parte of texto.split(/[,;/|+\n\r\t ]+/)) {
-    const c = parte.trim().replace(/[.\-]+$/, '').replace(/^[.\-]+/, '');
+    let c = parte.trim().replace(/[.\-]+$/, '').replace(/^[.\-]+/, '');
+    // "F840" -> "F84.0" e "F84-0" -> "F84.0" (forma comum em laudos)
+    const semPonto = c.match(/^([A-Z][0-9]{2})[-]?([0-9]{1,2})$/);
+    if (semPonto) c = `${semPonto[1]}.${semPonto[2]}`;
     if (!c || vistos.has(c)) continue;
     vistos.add(c);
     lista.push(c);
@@ -59,7 +63,7 @@ export function temCid(valor: unknown, ...prefixos: string[]): boolean {
 export function extrairCidsDeTexto(valor: unknown): string {
   if (valor === null || valor === undefined) return '';
   const texto = String(valor).toUpperCase();
-  const achados = texto.match(/\b(?:[A-Z][0-9]{2}(?:\.[0-9A-Z]{1,2})?|[0-9][A-Z][0-9A-Z]{2}(?:\.[0-9A-Z]{1,2})?)\b/g);
+  const achados = texto.replace(/\b([A-Z][0-9]{2}),([0-9]{1,2})\b/g, '$1.$2').match(/\b(?:[A-Z][0-9]{2}(?:\.[0-9A-Z]{1,2})?|[0-9][A-Z][0-9A-Z]{2}(?:\.[0-9A-Z]{1,2})?)\b/g);
   if (achados && achados.length) return juntarCids([...new Set(achados)]);
   return texto.trim();
 }

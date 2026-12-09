@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ExplicacaoGrafico } from './ExplicacaoGrafico';
 import { separarCids } from '../lib/cid';
 import { turnoDoAluno, ROTULO_TURNO_CURTO } from '../lib/turno';
 import { useAppStore } from '../lib/store';
@@ -325,9 +326,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
     };
 
     const turnosCount: Record<string, number> = {
-      'Matutino': 0,
-      'Vespertino': 0,
-      'Noturno': 0,
+      'Manhã': 0,
+      'Tarde': 0,
+      'Noite': 0,
       'Integral': 0,
       'Não informado': 0,
     };
@@ -337,6 +338,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
       '11 a 14 anos': 0,
       '15 a 17 anos': 0,
       '18 anos ou mais': 0,
+      'Idade não informada': 0,
     };
 
     const generoCount = {
@@ -361,8 +363,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
       turnosCount[turnoPadrao] = (turnosCount[turnoPadrao] || 0) + 1;
 
       // Idade
-      const idade = a.idade_informada || (a.data_nascimento ? new Date().getFullYear() - new Date(a.data_nascimento).getFullYear() : 15);
-      if (idade <= 10) faixasEtariasCount['Até 10 anos']++;
+      const idade = a.idade_calculada ?? a.idade_informada ?? (a.data_nascimento ? new Date().getFullYear() - new Date(a.data_nascimento).getFullYear() : null);
+      if (idade === null || idade === undefined || isNaN(Number(idade))) faixasEtariasCount['Idade não informada']++;
+      else if (idade <= 10) faixasEtariasCount['Até 10 anos']++;
       else if (idade <= 14) faixasEtariasCount['11 a 14 anos']++;
       else if (idade <= 17) faixasEtariasCount['15 a 17 anos']++;
       else faixasEtariasCount['18 anos ou mais']++;
@@ -380,7 +383,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
       taxa: c.total > 0 ? Math.round((c.ok / c.total) * 100) : 0,
     }));
 
-    const CORES_TURNO: Record<string, string> = { 'Matutino': '#f59e0b', 'Vespertino': '#0284c7', 'Noturno': '#6366f1', 'Integral': '#10b981', 'Não informado': '#94a3b8' };
+    const CORES_TURNO: Record<string, string> = { 'Manhã': '#f59e0b', 'Tarde': '#0284c7', 'Noite': '#6366f1', 'Integral': '#10b981', 'Não informado': '#94a3b8' };
     const turnosData = Object.entries(turnosCount).map(([turno, valor]) => ({
       turno,
       valor,
@@ -390,7 +393,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
     const faixasData = Object.entries(faixasEtariasCount).map(([faixa, total]) => ({
       faixa,
       total,
-    }));
+    })).filter(f => f.faixa !== 'Idade não informada' || f.total > 0);
 
     const generoData = [
       { name: 'Masculino', value: generoCount['Masculino'], color: '#0ea5e9' },
@@ -738,6 +741,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-3">
                 Conformidade com a legislação estadual e presença de professores de AEE e acompanhantes
               </p>
+              <ExplicacaoGrafico
+                mostra={"A parte dos alunos em cada cor do semáforo de atendimento: verde (atendimento regular), vermelho (sem nenhum atendimento), roxo (falta professor de AEE), laranja (falta acompanhante) e amarelo (contrato pendente)."}
+                calculo={"Cada aluno entra em uma só cor, conforme o que ele precisa e o que já tem cadastrado: se precisa de professor de AEE e tem professor vinculado, se precisa de acompanhante e tem acompanhante. O percentual no topo é a parte em verde sobre o total de alunos filtrados."}
+                leitura={"Quanto maior a fatia verde, melhor. As fatias vermelha, roxa e laranja são os alunos que ainda esperam profissional e devem ser resolvidos primeiro."}
+              />
 
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -790,6 +798,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-3">
                 Volume exato de alunos em cada condição para alocação prioritária
               </p>
+              <ExplicacaoGrafico
+                mostra={"Os mesmos grupos do semáforo, mas em número de alunos em vez de percentual."}
+                calculo={"Cada barra soma os alunos que estão naquela situação, considerando os filtros de município, escola e ciclo escolhidos no topo do painel."}
+                leitura={"Use para saber quantos profissionais faltam: por exemplo, a barra 'Falta Professor AEE' é o número de alunos que precisam de um professor de AEE e ainda não têm."}
+              />
 
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -828,6 +841,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500">
                 Distribuição de estudantes por tipo de deficiência e taxa de atendimento regularizado
               </p>
+              <ExplicacaoGrafico
+                mostra={"Quantos alunos existem em cada tipo de deficiência ou transtorno (TEA, deficiência intelectual, física, visual, auditiva, Síndrome de Down, TDAH e outros) e quantos deles já estão com atendimento regular."}
+                calculo={"O tipo é identificado pelo CID cadastrado (ex.: F84 = TEA, F70–F79 = deficiência intelectual, G80 = paralisia cerebral, H54 = deficiência visual, H90 = surdez, Q90 = Down, F90 = TDAH). Quem tem mais de um CID entra em cada tipo correspondente, por isso a soma das barras pode ser maior que o total de alunos. Sem CID, o sistema procura pistas nas observações; sem nenhuma pista, vai para 'Outros / Em Investigação'."}
+                leitura={"Compare o tamanho total de cada barra com a parte atendida para ver em quais tipos de deficiência há mais alunos sem o apoio necessário."}
+              />
             </div>
             <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 border border-purple-200">
               {dadosGraficoDiagnosticos.length} Categorias Clínicas
@@ -894,6 +912,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500">
                 Alunos matriculados, cobertura de atendimento regular e salas de recursos multifuncionais
               </p>
+              <ExplicacaoGrafico
+                mostra={"Uma comparação entre os municípios da regional: total de alunos do AEE, quantos estão com atendimento regular e quantos têm alguma pendência."}
+                calculo={"Os alunos são agrupados pelo município da escola onde estudam. 'Atendidos (OK)' são os que estão em verde no semáforo; 'Com Déficit' são os que precisam de professor ou acompanhante e ainda não têm (alunos que não precisam de apoio não entram)."}
+                leitura={"Municípios com barra vermelha alta em relação à azul são os que mais precisam de atenção da regional."}
+              />
             </div>
           </div>
 
@@ -963,6 +986,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-3">
                 Cobertura real de professores de AEE e acompanhantes/cuidadores
               </p>
+              <ExplicacaoGrafico
+                mostra={"Para professores de AEE e para acompanhantes: quantos alunos precisam do profissional, quantos já têm e quantos estão sem."}
+                calculo={"'Demandado' é o número de alunos marcados como 'necessita'. 'Atendido' é quantos desses já têm o profissional vinculado. O déficit é a diferença entre os dois."}
+                leitura={"O déficit mostra quantos alunos ainda esperam profissional: é a base para pedir contratação ou remanejamento."}
+              />
 
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1004,6 +1032,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-3">
                 Estudantes que precisam de acompanhante: com atendimento e em falta
               </p>
+              <ExplicacaoGrafico
+                mostra={"Entre os alunos que precisam de acompanhante, a parte que já tem e a parte que está sem."}
+                calculo={"Só entram alunos marcados como 'necessita acompanhante'. Verde = já tem acompanhante; vermelho = vaga descoberta."}
+                leitura={"A fatia vermelha é o número de acompanhantes que ainda faltam contratar ou alocar."}
+              />
 
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1045,6 +1078,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-3">
                 Comprovação documental do diagnóstico para fins do Censo Escolar e apoio
               </p>
+              <ExplicacaoGrafico
+                mostra={"A situação documental dos alunos: com laudo, com estudo de caso pedagógico ou sem laudo / em triagem."}
+                calculo={"Cada aluno conta uma vez, pela situação documental marcada no cadastro dele."}
+                leitura={"Alunos 'sem laudo' precisam de encaminhamento ou de estudo de caso para garantir o direito ao atendimento e o registro no Censo Escolar."}
+              />
 
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1095,6 +1133,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-3">
                 Cumprimento do plano pedagógico individualizado obrigatório
               </p>
+              <ExplicacaoGrafico
+                mostra={"Quantos alunos já têm o PEI (Plano Educacional Individualizado) em vigor e quantos ainda estão com o PEI pendente."}
+                calculo={"Um aluno conta como 'vigente' quando tem um PEI ativo salvo no sistema; como 'pendente' quando ainda precisa de um."}
+                leitura={"A parte pendente mostra quantos PEIs os professores de AEE ainda precisam fazer."}
+              />
 
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1142,6 +1185,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-2">
                 Fundamental, Médio e EJA
               </p>
+              <ExplicacaoGrafico
+                mostra={"Quantos alunos há em cada ciclo de ensino (1º ciclo – Fundamental, 2º ciclo – Ensino Médio, 3º ciclo – EJA / Noturno) e quantos estão com atendimento regular."}
+                calculo={"Cada aluno conta uma vez, pelo ciclo marcado no cadastro. A barra mais escura é o total; a mais clara, os que estão com atendimento regular."}
+                leitura={"Quando a barra clara fica bem menor que a escura, aquele ciclo tem muitos alunos ainda sem o apoio completo."}
+              />
 
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1158,7 +1206,10 @@ export const DashboardView: React.FC<DashboardProps> = ({
             </div>
 
             <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-              Maior concentração no 2º Ciclo (Ensino Médio).
+              {(() => {
+                const maior = [...dadosGraficoCiclosTurnos.ciclosData].sort((x, y) => y.total - x.total)[0];
+                return maior && maior.total > 0 ? `Maior concentração: ${maior.etapa} (${maior.total} aluno${maior.total === 1 ? '' : 's'}).` : 'Nenhum aluno cadastrado.';
+              })()}
             </div>
           </div>
 
@@ -1172,6 +1223,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-2">
                 Manhã, Tarde, Noite e Integral
               </p>
+              <ExplicacaoGrafico
+                mostra={"Em qual turno os alunos do AEE estudam no ensino regular: manhã, tarde, noite ou integral (manhã e tarde)."}
+                calculo={"Vale o turno marcado no cadastro do aluno. Se ele não tiver turno marcado, o sistema usa o turno da turma. Sem nenhum dos dois, o aluno aparece em 'Não informado'."}
+                leitura={"Ajuda a planejar os horários da sala de recursos (SRM): o AEE acontece no contraturno, então alunos da manhã são atendidos à tarde e vice-versa. Se a barra 'Não informado' estiver alta, complete o turno no cadastro ou reimporte a planilha com a coluna Turno."}
+              />
 
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1211,6 +1267,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500 mb-2">
                 Crianças, Adolescentes e Jovens/Adultos
               </p>
+              <ExplicacaoGrafico
+                mostra={"Quantos alunos estão em cada faixa de idade: até 10 anos, 11 a 14, 15 a 17 e 18 anos ou mais."}
+                calculo={"A idade vem da data de nascimento (ou da idade informada) no cadastro. Alunos sem essas informações aparecem em 'Idade não informada'."}
+                leitura={"Mostra o perfil de idade da rede e ajuda a escolher materiais e atividades adequados para cada fase."}
+              />
 
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1226,7 +1287,12 @@ export const DashboardView: React.FC<DashboardProps> = ({
             </div>
 
             <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-              Faixa de 15 a 17 anos é a mais representativa no Ensino Médio.
+              {(() => {
+                const maior = [...dadosGraficoCiclosTurnos.faixasData].filter(f => f.faixa !== 'Idade não informada').sort((x, y) => y.total - x.total)[0];
+                const semIdade = dadosGraficoCiclosTurnos.faixasData.find(f => f.faixa === 'Idade não informada')?.total || 0;
+                if (!maior || maior.total === 0) return semIdade ? `${semIdade} aluno(s) sem idade informada.` : 'Nenhum aluno cadastrado.';
+                return `Faixa com mais alunos: ${maior.faixa} (${maior.total}).${semIdade ? ` ${semIdade} sem idade informada.` : ''}`;
+              })()}
             </div>
           </div>
         </div>
@@ -1244,6 +1310,11 @@ export const DashboardView: React.FC<DashboardProps> = ({
               <p className="text-xs text-slate-500">
                 Priorização de alocação de docentes e cuidadores por volume de pendências
               </p>
+              <ExplicacaoGrafico
+                mostra={"A lista das escolas ordenada pela quantidade de alunos com pendência de atendimento."}
+                calculo={"Para cada escola são somados os alunos que precisam de professor de AEE ou de acompanhante e ainda não têm."}
+                leitura={"As escolas do topo são as que devem receber profissionais primeiro."}
+              />
             </div>
           </div>
 
