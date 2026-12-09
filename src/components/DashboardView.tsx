@@ -80,6 +80,14 @@ const TickQuebrado: React.FC<any> = ({ x, y, payload, width, visibleTicksCount }
   );
 };
 
+// Balão dos gráficos: fica sempre dentro do gráfico (no celular não alarga a página)
+const PROPS_TOOLTIP = {
+  allowEscapeViewBox: { x: false, y: false },
+  cursor: { fill: 'rgba(148, 163, 184, 0.15)' },
+  wrapperStyle: { zIndex: 20, maxWidth: '75%', pointerEvents: 'none' as const },
+  contentStyle: { borderRadius: 8, fontSize: 12, whiteSpace: 'normal' as const },
+};
+
 export const DashboardView: React.FC<DashboardProps> = ({ 
   onNavegarAlunosComFiltro,
   onNavegarEscola
@@ -763,7 +771,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip 
+                    <Tooltip {...PROPS_TOOLTIP} 
                       formatter={(val: any) => [`${val} estudantes (${totalAlunos > 0 ? Math.round((Number(val) / totalAlunos) * 100) : 0}%)`, 'Quantidade']}
                     />
                     <Legend iconSize={10} wrapperStyle={{ fontSize: '11px' }} />
@@ -810,7 +818,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis dataKey="name" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
-                    <Tooltip formatter={(val: any) => [`${val} estudantes`, 'Total']} />
+                    <Tooltip {...PROPS_TOOLTIP} formatter={(val: any) => [`${val} estudantes`, 'Total']} />
                     <Bar dataKey="value" radius={[6, 6, 0, 0]}>
                       {dadosGraficoSemaforo.map((entry, index) => (
                         <Cell key={`bar-${index}`} fill={entry.color} />
@@ -860,7 +868,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                   <XAxis dataKey="nome" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                   <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
-                  <Tooltip 
+                  <Tooltip {...PROPS_TOOLTIP} 
                     formatter={(val: any, name: any) => [
                       `${val} estudantes`,
                       name === 'atendidoOk' ? 'Atendimento Regular (OK)' : name === 'pendente' ? 'Com Pendência' : 'Total'
@@ -926,7 +934,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                 <XAxis dataKey="municipio" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                 <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
-                <Tooltip />
+                <Tooltip {...PROPS_TOOLTIP} />
                 <Legend verticalAlign="top" wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }} />
                 <Bar dataKey="totalAlunos" name="Total Alunos" fill="#38bdf8" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="atendimentoOk" name="Atendidos (OK)" fill="#10b981" radius={[4, 4, 0, 0]} />
@@ -998,7 +1006,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis dataKey="categoria" tick={{ fontSize: 11, fill: '#334155' }} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
-                    <Tooltip />
+                    <Tooltip {...PROPS_TOOLTIP} />
                     <Legend wrapperStyle={{ fontSize: '11px' }} />
                     <Bar dataKey="demandado" name="Estudantes que Necessitam" fill="#64748b" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="atendido" name="Atendidos com Profissional" fill="#10b981" radius={[4, 4, 0, 0]} />
@@ -1054,7 +1062,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                         <Cell key={`cell-rh-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip {...PROPS_TOOLTIP} />
                     <Legend iconSize={10} wrapperStyle={{ fontSize: '11px' }} />
                   </PieChart>
                 </ResponsiveContainer>
@@ -1100,7 +1108,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                         <Cell key={`cell-doc-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(val: any) => [`${val} alunos`, 'Total']} />
+                    <Tooltip {...PROPS_TOOLTIP} formatter={(val: any) => [`${val} alunos`, 'Total']} />
                     <Legend iconSize={10} wrapperStyle={{ fontSize: '11px' }} />
                   </PieChart>
                 </ResponsiveContainer>
@@ -1155,7 +1163,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                         <Cell key={`cell-pei-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(val: any) => [`${val} estudantes`, 'Total']} />
+                    <Tooltip {...PROPS_TOOLTIP} formatter={(val: any) => [`${val} estudantes`, 'Total']} />
                     <Legend iconSize={10} wrapperStyle={{ fontSize: '11px' }} />
                   </PieChart>
                 </ResponsiveContainer>
@@ -1197,7 +1205,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis dataKey="etapa" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
-                    <Tooltip />
+                    <Tooltip {...PROPS_TOOLTIP} />
                     <Bar dataKey="total" name="Total Alunos" fill="#0d9488" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="atendidos" name="Atendimento OK" fill="#10b981" radius={[4, 4, 0, 0]} />
                   </BarChart>
@@ -1235,7 +1243,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis dataKey="turno" tick={{ fontSize: 10, fill: '#334155' }} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
-                    <Tooltip />
+                    <Tooltip {...PROPS_TOOLTIP} />
                     <Bar dataKey="valor" name="Alunos" fill="#0284c7" radius={[4, 4, 0, 0]}>
                       {dadosGraficoCiclosTurnos.turnosData.map((entry, index) => (
                         <Cell key={`cell-turno-${index}`} fill={entry.cor} />
@@ -1279,7 +1287,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                     <XAxis dataKey="faixa" tick={<TickQuebrado />} interval={0} height={48} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: '#64748b' }} allowDecimals={false} />
-                    <Tooltip />
+                    <Tooltip {...PROPS_TOOLTIP} />
                     <Bar dataKey="total" name="Alunos" fill="#9333ea" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>

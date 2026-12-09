@@ -121,3 +121,8 @@
 @media (max-width: 359px) {
   table.tabela-cartoes td { grid-template-columns: minmax(0, 24%) minmax(0, 1fr); column-gap: 6px; }
 }
+
+/* Gráficos: nada (balão, legenda) pode passar da largura do cartão e alargar a página no celular */
+html, body { overflow-x: clip; }
+/* Ao tocar no gráfico não mostra borda preta (a borda continua para quem navega pelo teclado) */
+.recharts-wrapper:focus:not(:focus-visible), .recharts-surface:focus:not(:focus-visible) { outline: none; }
