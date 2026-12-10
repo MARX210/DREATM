@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../lib/store';
 import { LogoAEEConecta, SimboloAEEConecta } from './LogoAEEConecta';
+import { EsqueciSenhaView } from './EsqueciSenhaView';
 
 export const LoginView: React.FC = () => {
   const { login } = useAppStore();
@@ -22,6 +23,7 @@ export const LoginView: React.FC = () => {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [esqueci, setEsqueci] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,6 +74,17 @@ export const LoginView: React.FC = () => {
       {/* Área Central: Caixa de Login Centralizada */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
         <div className="w-full max-w-md">
+          {esqueci ? (
+            <EsqueciSenhaView
+              emailInicial={emailOuNome}
+              onVoltar={(email) => {
+                if (email) setEmailOuNome(email);
+                setSenha('');
+                setErro(null);
+                setEsqueci(false);
+              }}
+            />
+          ) : (
           <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
             {/* Cabeçalho do formulário */}
             <div className="text-center mb-6">
@@ -150,6 +163,16 @@ export const LoginView: React.FC = () => {
                     {mostrarSenha ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                <div className="flex justify-end mt-1.5">
+                  <button
+                    id="btn-esqueci-senha"
+                    type="button"
+                    onClick={() => { setErro(null); setEsqueci(true); }}
+                    className="text-xs font-semibold text-sky-400 hover:text-sky-300 py-1 cursor-pointer"
+                  >
+                    Esqueci minha senha
+                  </button>
+                </div>
               </div>
 
               <button
@@ -180,11 +203,12 @@ export const LoginView: React.FC = () => {
               </p>
               
               <div className="pt-2 text-[10px] text-slate-500">
-                <span>Primeiro acesso ou redefinição de senha? </span>
+                <span>Primeiro acesso? </span>
                 <span className="text-sky-400 font-medium">Contate o administrador do sistema na sua regional.</span>
               </div>
             </div>
           </div>
+          )}
         </div>
       </main>
 
