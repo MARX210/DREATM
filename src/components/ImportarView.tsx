@@ -25,7 +25,7 @@ import {
 import confetti from 'canvas-confetti';
 import * as XLSX from 'xlsx';
 import { ACCEPT_IMPORTACAO, DESCRICAO_IMPORTACAO, TEXTO_LIMITES_IMPORTACAO } from '../lib/import/lerArquivoImportacao';
-import { baixarModelo, FORMATOS_MODELO, FormatoModelo } from '../lib/import/modelos';
+import { baixarModelo, FORMATOS_MODELO, FormatoModelo, ehLinhaDeExemplo } from '../lib/import/modelos';
 
 export const ImportarView: React.FC = () => {
   const { escolas, turmas, alunos, importarAlunosEmLote, ehNucleo, minhaEscola, currentUser } = useAppStore();
@@ -89,6 +89,7 @@ export const ImportarView: React.FC = () => {
   });
 
   const [linhasValidadas, setLinhasValidadas] = useState<ParsedRow[]>([]);
+  const [exemplosIgnorados, setExemplosIgnorados] = useState(0);
   const [importando, setImportando] = useState(false);
   const [origemLeitura, setOrigemLeitura] = useState('');
   const [arrastando, setArrastando] = useState(false);
@@ -125,7 +126,15 @@ export const ImportarView: React.FC = () => {
       return;
     }
 
-    const validadas = linhasBrutas.map(row => validarLinha(row, mapeamento, escolas, escolaFixa));
+    // linhas de exemplo do modelo (código EXEMPLO-...) não são alunos de verdade: ficam de fora
+    const colCodigo = mapeamento.codigo;
+    const reais = colCodigo ? linhasBrutas.filter(row => !ehLinhaDeExemplo(row[colCodigo])) : linhasBrutas;
+    setExemplosIgnorados(linhasBrutas.length - reais.length);
+    if (reais.length === 0) {
+      alert('A lista só tem as linhas de exemplo do modelo. Escreva os seus alunos abaixo dos exemplos e envie de novo.');
+      return;
+    }
+    const validadas = reais.map(row => validarLinha(row, mapeamento, escolas, escolaFixa));
     setLinhasValidadas(validadas);
     setPasso(3);
   };
@@ -235,6 +244,7 @@ export const ImportarView: React.FC = () => {
             <p>Inclua a coluna <strong>Turno</strong> na planilha (Manhã, Tarde, Noite ou Integral). Sem ela, o aluno fica com o turno da turma ou como “não informado”.</p>
             <p>O <strong>CID</strong> pode ter mais de um código na mesma célula, separados por vírgula (ex.: F84.0, F90.0).</p>
             <p>Alunos já cadastrados são atualizados pelo <strong>código</strong>, sem duplicar. Reimportar a planilha com a coluna Turno corrige o turno de quem já está no sistema.</p>
+            <p>Os <strong>modelos</strong> acima trazem um exemplo para cada situação (falta professor, falta acompanhante, vários CIDs, sem laudo…). As linhas de exemplo são ignoradas: é só escrever os seus alunos logo abaixo delas.</p>
           </div>
           <button
             type="button"
@@ -420,6 +430,11 @@ export const ImportarView: React.FC = () => {
               <p className="text-xs text-slate-500">
                 Linhas verificadas com as regras do sistema antes da gravação definitiva.
               </p>
+              {exemplosIgnorados > 0 && (
+                <p id="aviso-exemplos-ignorados" className="text-xs font-semibold text-sky-700 mt-1">
+                  {exemplosIgnorados} {exemplosIgnorados === 1 ? 'linha de exemplo do modelo foi ignorada' : 'linhas de exemplo do modelo foram ignoradas'}.
+                </p>
+              )}
             </div>
 
             <div className="flex items-center gap-2 text-xs">

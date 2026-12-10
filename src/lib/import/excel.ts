@@ -78,8 +78,11 @@ export function normalizarBoolean(val: any, defaultVal = false): boolean {
   if (val === undefined || val === null || val === '') return defaultVal;
   if (typeof val === 'boolean') return val;
   const s = String(val).trim().toLowerCase();
-  if (['sim', 's', 'true', '1', 'positivo', 'yes', 'y'].includes(s)) return true;
+  if (['sim', 's', 'true', '1', 'positivo', 'yes', 'y', 'x'].includes(s)) return true;
   if (['não', 'nao', 'n', 'false', '0', 'negativo', 'no'].includes(s)) return false;
+  // frases: "Não precisa", "Não, está faltando" → não; "Sim, tem" → sim
+  if (/^(n[aã]o|nenhum)\b/.test(s)) return false;
+  if (/^sim\b/.test(s)) return true;
   return defaultVal;
 }
 
@@ -112,9 +115,11 @@ export function normalizarData(val: any): string | undefined {
 
 export function normalizarSituacaoDoc(val: any): SituacaoDoc {
   if (!val) return 'sem_laudo';
-  const s = String(val).trim().toLowerCase();
+  const s = String(val).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (s.includes('estudo') || s.includes('caso')) return 'estudo_de_caso';
-  if (s.includes('com laudo') || s.includes('laudo') || s === 'sim') return 'com_laudo';
+  // "Sem Laudo", "Não tem laudo", "Não" → sem laudo (antes "Sem Laudo" virava "Com Laudo" por conter a palavra laudo)
+  if (/\b(sem|nao|aguardando|pendente)\b/.test(s)) return 'sem_laudo';
+  if (s.includes('laudo') || s === 'sim' || s === 's') return 'com_laudo';
   return 'sem_laudo';
 }
 
@@ -259,79 +264,6 @@ export function validarLinha(row: Record<string, any>, mapping: ColumnMapping, e
     warnings,
     valida: errors.length === 0,
   };
-}
-
-/**
- * Gera e baixa uma planilha modelo do Excel preenchida para testes
- */
-export function baixarPlanilhaModelo() {
-  const dadosExemplo = [
-    {
-      'Código Aluno': 'ALU-ALT-101',
-      'Nome do Aluno': 'Arthur Miguel dos Santos',
-      'Escola': 'EEEM Polivalente de Altamira',
-      'Data de Nascimento': '15/04/2010',
-      'Idade': 16,
-      'Sexo': 'M',
-      'Turma': '101-M',
-      'Turno': 'Manhã',
-      'Ano do Ensino Médio': '1º Ano',
-      'Situação Documental': 'Com Laudo',
-      'CID': 'F84.0, F90.0',
-      'Nº Processo': 'PROC-2026/0890',
-      'Tem Acompanhante': 'Sim',
-      'Necessita Professor AEE': 'Sim',
-      'Necessita Acompanhante': 'Sim',
-      'Professor AEE': 'Profª. Lúcia dos Anjos Ribeiro',
-      'Acompanhante': 'Carlos Eduardo da Silva',
-      'Observações': 'Aluno com acompanhamento em SRM.',
-    },
-    {
-      'Código Aluno': 'ALU-ALT-102',
-      'Nome do Aluno': 'Maria Eduarda Ferreira Lima',
-      'Escola': 'EEEM Profª. Maria de Lourdes Rocha',
-      'Data de Nascimento': '22/09/2011',
-      'Idade': 15,
-      'Sexo': 'F',
-      'Turma': '901-T',
-      'Turno': 'Tarde',
-      'Ano do Ensino Médio': '2º Ano',
-      'Situação Documental': 'Estudo de Caso',
-      'CID': 'F70',
-      'Nº Processo': 'PROC-2026/0912',
-      'Tem Acompanhante': 'Não',
-      'Necessita Professor AEE': 'Sim',
-      'Necessita Acompanhante': 'Não',
-      'Professor AEE': '',
-      'Acompanhante': '',
-      'Observações': 'Necessita alocação de professor de AEE no contraturno.',
-    },
-    {
-      'Código Aluno': 'ALU-ALT-103',
-      'Nome do Aluno': 'Kauã Victor Bezerra',
-      'Escola': 'EEEM Ducila Almeida do Nascimento',
-      'Data de Nascimento': '03/01/2009',
-      'Idade': 17,
-      'Sexo': 'M',
-      'Turma': '301-N',
-      'Turno': 'Noite',
-      'Ano do Ensino Médio': '3º Ano',
-      'Situação Documental': 'Com Laudo',
-      'CID': 'G80',
-      'Nº Processo': 'PROC-2025/3310',
-      'Tem Acompanhante': 'Não',
-      'Necessita Professor AEE': 'Sim',
-      'Necessita Acompanhante': 'Sim',
-      'Professor AEE': 'Profª. Elenice Pinheiro Farias',
-      'Acompanhante': '',
-      'Observações': 'Urgente: aluno sem acompanhante na unidade.',
-    },
-  ];
-
-  const ws = XLSX.utils.json_to_sheet(dadosExemplo);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Alunos_AEE');
-  XLSX.writeFile(wb, 'Modelo_Importacao_AEE_Conecta.xlsx');
 }
 
 /**
