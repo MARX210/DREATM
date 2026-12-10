@@ -48,6 +48,13 @@ const audit = async (user: any, acao: string, tabela: string, registro_id?: stri
 };
 
 // ---------- arquivos (Vercel Blob PRIVADO: nada é público, todo acesso passa por esta API) ----------
+// Chave do Vercel Blob. Quando o armazenamento é conectado com prefixo (ex.: "drearquivos"), a Vercel cria
+// a variável como drearquivos_READ_WRITE_TOKEN em vez de BLOB_READ_WRITE_TOKEN: aceita os dois jeitos.
+const blobToken = (): string | undefined => {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN;
+  const k = Object.keys(process.env).find(n => n.endsWith('_READ_WRITE_TOKEN') && String(process.env[n]).startsWith('vercel_blob_rw_'));
+  return k ? process.env[k] : undefined;
+};
 const MAX_ARQUIVO = 4 * 1024 * 1024; // limite do corpo de uma Função da Vercel é 4,5 MB
 // Formatos aceitos: a extensão define o tipo e o conteúdo do arquivo precisa confirmar (assinatura binária).
 const PDF = (b: Buffer) => b.subarray(0, 5).toString('latin1') === '%PDF-';
@@ -123,6 +130,22 @@ const alunosDoProfessor = async (user: any): Promise<{ profs: string[]; alunos: 
   return { profs, alunos: new Set(a.map(x => String(x.id))) };
 };
 const DOS_ALUNOS = ['pdis', 'estudos_de_caso', 'peis', 'documentos'];
+
+// Migração automática (idempotente): a numeração de ofícios era única na regional inteira.
+// Agora cada escola tem a sua sequência anual e o Núcleo tem a dele (escola_id vazio).
+let indiceOficiosOk = false;
+const garantirIndiceOficios = async () => {
+  if (indiceOficiosOk) return;
+  const db = sql();
+  const r: any[] = await db`SELECT indexdef FROM pg_indexes WHERE indexname='app_records_oficio_numero_uq'`;
+  if (!r.length || !String(r[0].indexdef).includes('escola_id')) {
+    await db.transaction([
+      db`DROP INDEX IF EXISTS app_records_oficio_numero_uq`,
+      db`CREATE UNIQUE INDEX IF NOT EXISTS app_records_oficio_numero_uq ON app_records ((COALESCE(escola_id, '')), (data->>'ano'), (data->>'numero')) WHERE module = 'oficios'`,
+    ]);
+  }
+  indiceOficiosOk = true;
+};
 
 const nucleoAtivosDiretores = async () => Number((await sql()`SELECT count(*)::int AS c FROM app_users WHERE papel='nucleo_diretor' AND ativo=true`)[0].c);
 
@@ -294,7 +317,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const nucleo = isNucleo(user);
       const rows: any[] = nucleo
         ? await sql()`SELECT module,id,data FROM app_records ORDER BY updated_at DESC`
-        : await sql()`SELECT module,id,data FROM app_records WHERE module<>'oficios' AND escola_id=${user.escola_id} ORDER BY updated_at DESC`;
+        // escola recebe só os registros dela (inclusive os ofícios que ela enviou à DRE Altamira)
+        : await sql()`SELECT module,id,data FROM app_records WHERE escola_id=${user.escola_id} ORDER BY updated_at DESC`;
       const out: Record<string, any[]> = {}; MODULES.forEach(m => out[m] = []);
       const meus = await alunosDoProfessor(user);
       for (const r of rows) {
@@ -316,7 +340,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const mod = String(body.module || '');
       if (!(MODULES as readonly string[]).includes(mod)) return json(res, 400, { error: 'Módulo inválido.' });
       const nucleo = isNucleo(user);
-      if (mod === 'oficios' && !nucleo) return json(res, 403, { error: 'Apenas o Núcleo acessa ofícios.' });
+      // ofícios: a escola grava só os dela (regra de escola_id abaixo); a numeração é separada por escola
+      if (mod === 'oficios') await garantirIndiceOficios();
       const upserts: any[] = Array.isArray(body.upserts) ? body.upserts.slice(0, 300) : [];
       const deletes: string[] = Array.isArray(body.deletes) ? body.deletes.slice(0, 300).map(String) : [];
       const errors: { id: string; error: string }[] = [];
@@ -377,7 +402,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? await sql()`SELECT escola_id,data FROM app_records WHERE module='documentos' AND id = ANY(${deletes}::text[])`
             : await sql()`SELECT escola_id,data FROM app_records WHERE module='documentos' AND id = ANY(${deletes}::text[]) AND escola_id=${user.escola_id}`;
           const paths = rows.map(r => String(r.data?.storage_path || '')).filter((sp, i) => sp.startsWith(`alunos/${rows[i].escola_id}/`) && !sp.includes('..'));
-          if (paths.length) await del(paths);
+          if (paths.length) await del(paths, { token: blobToken() });
         } catch (e: any) { console.error('del blob', e?.message); }
       }
       if (deletes.length) {
@@ -413,12 +438,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if ('erro' in tipo) return json(res, 415, { error: tipo.erro });
         const contentType = tipo.mime;
         const pathname = `alunos/${aluno.escola_id}/${alunoId}/${randomUUID()}-${nomeSeguro(nomeOriginal)}`;
-        if (!process.env.BLOB_READ_WRITE_TOKEN) {
-          console.error('files: BLOB_READ_WRITE_TOKEN ausente');
+        const token = blobToken();
+        if (!token) {
+          console.error('files: chave do Vercel Blob ausente (BLOB_READ_WRITE_TOKEN ou <prefixo>_READ_WRITE_TOKEN)');
           return json(res, 503, { error: 'O armazenamento de arquivos não está configurado no servidor (Vercel Blob). Avise o administrador do sistema.' });
         }
         try {
-          await put(pathname, buf, { access: 'private', contentType, addRandomSuffix: false });
+          await put(pathname, buf, { access: 'private', contentType, addRandomSuffix: false, token });
         } catch (e: any) {
           console.error('files put', e?.message);
           return json(res, 502, { error: 'O servidor de arquivos não aceitou o envio agora. Aguarde um minuto e tente novamente.' });
@@ -435,7 +461,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (meus && (!meus.alunos.has(String(rec.data?.aluno_id)) || !sp.startsWith(`alunos/${rec.escola_id}/${rec.data?.aluno_id}/`))) return json(res, 403, { error: 'Acesso negado: este aluno não está vinculado a você.' });
         // o caminho só vale se estiver dentro da pasta da própria escola do registro (impede apontar para arquivo de outra escola)
         if (!sp.startsWith(`alunos/${rec.escola_id}/`) || sp.includes('..')) return json(res, 404, { error: 'Este documento não tem arquivo armazenado (foi cadastrado só com o nome).' });
-        const r = await get(sp, { access: 'private' });
+        const r = await get(sp, { access: 'private', token: blobToken() });
         if (!r || r.statusCode !== 200 || !r.stream) return json(res, 404, { error: 'Arquivo não encontrado no armazenamento.' });
         const out = Buffer.from(await new Response(r.stream).arrayBuffer());
         const nome = nomeSeguro(String(rec.data?.file_name || rec.data?.titulo || 'documento'));

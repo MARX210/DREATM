@@ -22,6 +22,7 @@ import {
   Eye,
   EyeOff
 } from 'lucide-react';
+import { rotuloAnoCompleto } from '../lib/anoEnsino';
 
 interface PEIModalProps {
   aluno: AlunoComStatus;
@@ -72,7 +73,7 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
         nome: aluno.nome,
         idade: String(aluno.idade_calculada || aluno.idade_informada || ''),
         data_nascimento: aluno.data_nascimento || '',
-        ano_etapa: aluno.serie || '',
+        ano_etapa: aluno.serie || rotuloAnoCompleto(aluno.ciclo),
         turma: turmaAluno?.nome || '',
         ano_ingresso: new Date().getFullYear(),
         atendido_aee: aluno.necessita_professor_aee || aluno.professor_nome ? 'sim' : 'nao',
@@ -107,7 +108,7 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
         objetivos_aprendizagem: 'Apropriar-se dos objetos de conhecimento da turma de acordo com a BNCC e o currículo do Estado do Pará, com flexibilização de metas e ritmo de aprendizagem.',
         avaliacao_aprendizagem: 'Avaliação processual formativa; permissão de tempo ampliado (+1h) para provas; enunciados segmentados e instrumentos diversificados (seminários, produções visuais, trabalhos em duplas).',
         tipos_apoio: aluno.necessita_acompanhante ? 'Atendimento no AEE (SRM) no contraturno e mediação em sala regular por Acompanhante Especializado.' : 'Atendimento no AEE (SRM) em dias agendados no contraturno.',
-        projeto_vida: aluno.ciclo === 2 || aluno.serie?.toLowerCase().includes('médio') ? 'Desenvolvimento de projetos interdisciplinares, vocação tecnológica e preparação para o ENEM acessível.' : '',
+        projeto_vida: 'Desenvolvimento de projetos interdisciplinares, vocação tecnológica e preparação para o ENEM acessível.',
       },
       assinaturas: {
         local: escolaAluno?.municipio ? `${escolaAluno.municipio} - PA` : 'Altamira - PA',

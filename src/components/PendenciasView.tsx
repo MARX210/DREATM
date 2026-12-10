@@ -48,7 +48,8 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({ onGerarOficioCom
   const countSemProf = alunos.filter(a => a.status_atendimento === 'sem_professor' || a.status_atendimento === 'sem_nenhum').length;
   const countSemAcomp = alunos.filter(a => a.status_atendimento === 'sem_acompanhante' || a.status_atendimento === 'sem_nenhum').length;
   const countPei = alunos.filter(a => a.pei_pendente).length;
-  const podeSelecionar = ehNucleo && abaDemanda !== 'pei_pendente';
+  // Núcleo gera ofício à SEDUC/DEEI; a escola gera ofício à DRE Altamira
+  const podeSelecionar = abaDemanda !== 'pei_pendente';
   const alunoFicha = alunos.find(a => a.id === fichaId);
   const alunoPei = alunos.find(a => a.id === peiId);
 
@@ -102,7 +103,7 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({ onGerarOficioCom
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
             {ehNucleo
               ? 'Marque os alunos e toque em “Gerar ofício” na barra que aparece embaixo. Para corrigir um cadastro, toque em “Abrir ficha”.'
-              : 'Lista de pendências de professores, acompanhantes e PEIs da sua unidade escolar.'}
+              : 'Pendências de professores, acompanhantes e PEIs da sua escola. Marque os alunos e toque em “Gerar ofício” para pedir providências à DRE Altamira.'}
           </p>
         </div>
 

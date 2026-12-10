@@ -10,6 +10,9 @@ import { AlunoSchema, CidValidator } from '../lib/validators';
 import { imprimirHtml } from '../lib/documentos/imprimirDocumento';
 import { gerarHtmlPEI } from '../lib/documentos/geradorHtmlPEI';
 import { PEIModal } from './PEIModal';
+import { AnexosPEI } from './AnexosPEI';
+import { OPCOES_ANO } from '../lib/anoEnsino';
+import { formatarNumeroOficio, remetenteDoOficio } from '../lib/oficio/gerador';
 import { enviarArquivo, abrirDocumento, ACCEPT_ARQUIVOS, DESCRICAO_FORMATOS, formatoDoArquivo, podeVisualizar } from '../lib/api/files';
 import { 
   X, 
@@ -264,7 +267,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
               <Award className="w-3.5 h-3.5" />
               PEI (Plano Individualizado)
             </button>
-            {ehNucleo && (
+            {(
               <button
                 type="button"
                 id="tab-oficios"
@@ -363,16 +366,14 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Ciclo de Aprendizagem</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Ano (Ensino Médio)</label>
                   <select
                     disabled={!editando}
                     value={formData.ciclo || 1}
                     onChange={(e) => setFormData({ ...formData, ciclo: parseInt(e.target.value, 10) as 1 | 2 | 3 })}
                     className="w-full text-xs rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-sky-500"
                   >
-                    <option value="1">1º Ciclo (Fundamental)</option>
-                    <option value="2">2º Ciclo (Médio)</option>
-                    <option value="3">3º Ciclo (Médio Final)</option>
+                    {OPCOES_ANO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                   </select>
                 </div>
               </div>
@@ -430,18 +431,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                   </select>
                 </div>
 
-                {/* Série */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Série / Ano Escolar</label>
-                  <input
-                    type="text"
-                    disabled={!editando}
-                    value={formData.serie || ''}
-                    onChange={(e) => setFormData({ ...formData, serie: e.target.value })}
-                    placeholder="Ex.: 1ª Série EM, 9º Ano"
-                    className="w-full text-xs rounded-lg border border-slate-200 p-2 bg-slate-50 disabled:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-sky-500"
-                  />
-                </div>
               </div>
 
               {aluno?.importado_em && (
@@ -798,26 +787,29 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                 )}
               </div>
               {peiAberto && <PEIModal aluno={aluno} isOpen onClose={() => setPeiAberto(false)} />}
+              <div className="pt-2 border-t border-slate-200">
+                <AnexosPEI aluno={aluno} />
+              </div>
             </div>
           )}
 
           {/* ================= ABA 5: OFÍCIOS RELACIONADOS ================= */}
-          {abaAtiva === 'oficios' && aluno && ehNucleo && (
+          {abaAtiva === 'oficios' && aluno && (
             <div className="space-y-4">
               <h4 className="text-xs font-bold uppercase text-slate-700 tracking-wider">
-                Ofícios Emitidos pelo Núcleo Referenciando este Estudante
+                {ehNucleo ? 'Ofícios que citam este estudante' : 'Ofícios da escola que citam este estudante'}
               </h4>
 
               {oficiosDoAluno.length === 0 ? (
                 <div className="p-6 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs text-slate-500">
-                  Este estudante ainda não foi incluído em nenhum ofício emitido à SEDUC.
+                  Este estudante ainda não foi incluído em nenhum ofício.
                 </div>
               ) : (
                 oficiosDoAluno.map((oficio) => (
                   <div key={oficio.id} className="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs text-slate-900">
-                        Ofício nº {String(oficio.numero).padStart(3, '0')}/{oficio.ano} – NEE/DRE ALTAMIRA
+                        {formatarNumeroOficio(oficio.numero, oficio.ano, remetenteDoOficio(oficio, escolas.find(e => e.id === oficio.escola_id)).sigla)}
                       </span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
                         oficio.status === 'respondido' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
@@ -828,7 +820,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                     <p className="text-xs text-slate-600 font-medium">{oficio.assunto}</p>
                     {oficio.resposta_resumo && (
                       <div className="p-2 rounded-lg bg-emerald-50 text-emerald-900 text-[11px]">
-                        <strong>Resposta da SEDUC:</strong> {oficio.resposta_resumo}
+                        <strong>Resposta {oficio.escola_id ? 'da DRE Altamira' : 'da SEDUC/DEEI'}:</strong> {oficio.resposta_resumo}
                       </div>
                     )}
                   </div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAppStore } from '../lib/store';
 import { EstudoDeCasoModal } from './EstudoDeCasoModal';
 import { PEIModal } from './PEIModal';
+import { AnexosPEI } from './AnexosPEI';
 import { AlunoComStatus } from '../types';
 import { gerarHtmlEstudoDeCaso } from '../lib/documentos/geradorHtmlEstudoDeCaso';
 import { gerarHtmlPEI } from '../lib/documentos/geradorHtmlPEI';
@@ -338,6 +339,11 @@ export const DocumentosCoeesView: React.FC = () => {
                 <span>Novo PEI Oficial</span>
               </button>
             </div>
+          </div>
+
+          {/* PEI pronto em arquivo (PDF, Word e outros) */}
+          <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <AnexosPEI busca={busca} />
           </div>
 
           {/* Tabela de PEIs */}

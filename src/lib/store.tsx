@@ -82,7 +82,7 @@ interface AppStoreContextType {
   excluirDocumento: (id: string) => Promise<{ success: boolean; error?: string }>;
   salvarOficio: (dados: Partial<Oficio>) => Promise<{ success: boolean; id?: string; error?: string }>;
   registrarRespostaOficio: (id: string, dataResp: string, protocolo: string, resumo: string) => Promise<{ success: boolean; error?: string }>;
-  proximoNumeroOficio: (ano: number) => number;
+  proximoNumeroOficio: (ano: number, escolaId?: string | null) => number;
   salvarUsuario: (dados: Partial<Profile>) => Promise<{ success: boolean; id?: string; error?: string }>;
   alternarStatusUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
   excluirUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
@@ -250,10 +250,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [pdisState, ehNucleo, minhaEscolaId]);
 
   const oficios = useMemo(() => {
-    // Escolas NÃO têm acesso a ofícios (Regra 3.3 e RLS)
-    if (!ehNucleo) return [];
-    return oficiosState;
-  }, [oficiosState, ehNucleo]);
+    // Núcleo vê todos (os seus, para a SEDUC/DEEI, e os recebidos das escolas);
+    // a escola vê só os ofícios que ela mesma enviou à DRE Altamira.
+    if (ehNucleo) return oficiosState;
+    return oficiosState.filter(o => o.escola_id && o.escola_id === minhaEscolaId);
+  }, [oficiosState, ehNucleo, minhaEscolaId]);
 
   const documentos = useMemo(() => {
     if (ehNucleo) return documentosState;
@@ -727,16 +728,22 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return { success: true };
   }, [documentosState, ehNucleo, minhaEscolaId, registrarLog]);
 
-  const proximoNumeroOficio = useCallback((ano: number) => {
-    const oficiosAno = oficiosState.filter(o => o.ano === ano);
+  // Numeração anual separada: uma sequência para o Núcleo e uma para cada escola
+  const proximoNumeroOficio = useCallback((ano: number, escolaId: string | null = ehNucleo ? null : minhaEscolaId) => {
+    const oficiosAno = oficiosState.filter(o => o.ano === ano && (o.escola_id || null) === (escolaId || null));
     if (oficiosAno.length === 0) return 1;
     const max = Math.max(...oficiosAno.map(o => o.numero));
     return max + 1;
-  }, [oficiosState]);
+  }, [oficiosState, ehNucleo, minhaEscolaId]);
 
   const salvarOficio = useCallback(async (dados: Partial<Oficio>) => {
+    // Escola emite ofícios só em nome dela (para a DRE Altamira); o Núcleo emite em nome da DRE (para a SEDUC/DEEI)
     if (!ehNucleo) {
-      return { success: false, error: 'Apenas a equipe do Núcleo pode criar ou emitir ofícios.' };
+      if (!minhaEscolaId) return { success: false, error: 'Seu usuário não está vinculado a uma escola.' };
+      if (dados.id && !oficiosState.some(o => o.id === dados.id && o.escola_id === minhaEscolaId)) {
+        return { success: false, error: 'Você só pode alterar ofícios da sua escola.' };
+      }
+      dados = { ...dados, escola_id: minhaEscolaId };
     }
 
     const ano = dados.ano || new Date().getFullYear();
@@ -760,14 +767,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       registrarLog('ATUALIZACAO_OFICIO', 'oficios', dados.id, { numero: dados.numero, status: dados.status });
       return { success: true, id: dados.id };
     } else {
-      const numero = proximoNumeroOficio(ano);
+      const numero = proximoNumeroOficio(ano, dados.escola_id || null);
       const novoId = generateUUID();
       const novo: Oficio = {
         id: novoId,
         ano,
         numero,
         assunto: dados.assunto || 'Solicitação de Atendimento Educacional Especializado',
-        destinatario: dados.destinatario || 'SEDUC/PA - Diretoria de Educação Especial',
+        destinatario: dados.destinatario || (dados.escola_id ? 'DRE Altamira — Núcleo de Educação Especial (NEE)' : 'SEDUC/DEEI — Diretoria de Educação Especial Inclusiva'),
         corpo: dados.corpo || '',
         status: dados.status || 'rascunho',
         escola_id: dados.escola_id || null,
@@ -781,7 +788,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       registrarLog('EMISSAO_OFICIO', 'oficios', novoId, { numero, ano, destinatario: novo.destinatario });
       return { success: true, id: novoId };
     }
-  }, [ehNucleo, proximoNumeroOficio, currentUser, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, oficiosState, proximoNumeroOficio, currentUser, registrarLog]);
 
   const registrarRespostaOficio = useCallback(async (
     id: string,
@@ -789,7 +796,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     protocolo: string,
     resumo: string
   ) => {
-    if (!ehNucleo) return { success: false, error: 'Apenas o Núcleo pode registrar respostas de ofícios' };
+    // Núcleo registra respostas da SEDUC e responde às escolas; a escola registra a resposta da DRE aos ofícios dela
+    if (!ehNucleo && !oficiosState.some(o => o.id === id && o.escola_id === minhaEscolaId)) {
+      return { success: false, error: 'Você só pode registrar respostas dos ofícios da sua escola.' };
+    }
     let respOficio: Oficio | null = null;
     setOficiosState(prev => prev.map(o => {
       if (o.id === id) {
@@ -807,7 +817,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
     registrarLog('RESPOSTA_OFICIO', 'oficios', id, { dataResp, protocolo, resumo });
     return { success: true };
-  }, [ehNucleo, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, oficiosState, registrarLog]);
 
   const salvarUsuario = useCallback(async (dados: Partial<Profile>) => {
     try {

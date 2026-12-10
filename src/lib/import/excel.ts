@@ -1,3 +1,4 @@
+import { normalizarAno, rotuloAno } from '../anoEnsino';
 import { extrairCidsDeTexto } from '../cid';
 import { normalizarTurno, ROTULO_TURNO_CURTO } from '../turno';
 import * as XLSX from 'xlsx';
@@ -68,13 +69,9 @@ export function normalizarSexo(val: any): SexoTipo | undefined {
   return undefined;
 }
 
+/** Ano do Ensino Médio (1º, 2º ou 3º). Mantém o nome antigo para não quebrar quem importa esta função. */
 export function normalizarCiclo(val: any): 1 | 2 | 3 | undefined {
-  if (!val) return undefined;
-  const s = String(val).trim().toUpperCase();
-  if (s.includes('1') || s.includes('I') || s.includes('PRIMEIRO')) return 1;
-  if (s.includes('2') || s.includes('II') || s.includes('SEGUNDO')) return 2;
-  if (s.includes('3') || s.includes('III') || s.includes('TERCEIRO')) return 3;
-  return undefined;
+  return normalizarAno(val);
 }
 
 export function normalizarBoolean(val: any, defaultVal = false): boolean {
@@ -162,7 +159,7 @@ export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
   const sexo = achar(['sexo', 'genero']);
   const turno = achar(['turno que estuda', 'turno do aluno', 'turno', 'periodo']);
   const turma = achar(['turma', 'classe', 'sala']);
-  const ciclo = achar(['ciclo']);
+  const ciclo = achar(['ano do ensino medio', 'ano ensino medio', 'ano em', 'ciclo']);
   const serie = achar(['serie', 'ano escolar', 'ano serie', 'etapa']);
   const situacao_doc = achar(['situacao documental', 'situacao', 'documental', 'laudo', 'condicao'], ['contrato']);
   const observacoes = achar(['observac*', 'obs', 'detalhes']);
@@ -239,7 +236,7 @@ export function validarLinha(row: Record<string, any>, mapping: ColumnMapping, e
       sexo: normalizarSexo(getVal('sexo')),
       turma_nome: String(getVal('turma') || '').trim(),
       turno: normalizarTurno(getVal('turno')),
-      ciclo: normalizarCiclo(getVal('ciclo')),
+      ciclo: normalizarCiclo(getVal('ciclo')) ?? normalizarCiclo(getVal('serie')),
       serie: String(getVal('serie') || '').trim(),
       situacao_doc,
       cid,
@@ -271,8 +268,7 @@ export function baixarPlanilhaModelo() {
       'Sexo': 'M',
       'Turma': '101-M',
       'Turno': 'Manhã',
-      'Ciclo': '2º Ciclo',
-      'Série': '1ª Série EM',
+      'Ano do Ensino Médio': '1º Ano',
       'Situação Documental': 'Com Laudo',
       'CID': 'F84.0, F90.0',
       'Nº Processo': 'PROC-2026/0890',
@@ -292,8 +288,7 @@ export function baixarPlanilhaModelo() {
       'Sexo': 'F',
       'Turma': '901-T',
       'Turno': 'Tarde',
-      'Ciclo': '1º Ciclo',
-      'Série': '9º Ano',
+      'Ano do Ensino Médio': '2º Ano',
       'Situação Documental': 'Estudo de Caso',
       'CID': 'F70',
       'Nº Processo': 'PROC-2026/0912',
@@ -313,8 +308,7 @@ export function baixarPlanilhaModelo() {
       'Sexo': 'M',
       'Turma': '301-N',
       'Turno': 'Noite',
-      'Ciclo': '3º Ciclo',
-      'Série': '3ª Série EM',
+      'Ano do Ensino Médio': '3º Ano',
       'Situação Documental': 'Com Laudo',
       'CID': 'G80',
       'Nº Processo': 'PROC-2025/3310',
@@ -343,8 +337,7 @@ export function exportarAlunosExcel(alunos: any[], nomeArquivo = 'Alunos_AEE_SED
     'Escola': a.escola_nome || '',
     'Turma': a.turma_nome || '',
     'Turno': a.turno_efetivo ? ROTULO_TURNO_CURTO[a.turno_efetivo as keyof typeof ROTULO_TURNO_CURTO] : '',
-    'Série': a.serie || '',
-    'Ciclo': a.ciclo ? `${a.ciclo}º Ciclo` : '',
+    'Ano do Ensino Médio': rotuloAno(a.ciclo),
     'Data Nasc.': a.data_nascimento || '',
     'Idade': a.idade_calculada || a.idade_informada || '',
     'Sexo': a.sexo || '',

@@ -349,7 +349,7 @@ export const ImportarView: React.FC = () => {
               { key: 'sexo', label: 'Sexo (M/F)' },
               { key: 'turma', label: 'Turma' },
               { key: 'turno', label: 'Turno (Manhã/Tarde/Noite/Integral)' },
-              { key: 'ciclo', label: 'Ciclo (1º, 2º ou 3º)' },
+              { key: 'ciclo', label: 'Ano do Ensino Médio (1º, 2º ou 3º)' },
               { key: 'serie', label: 'Série / Ano' },
               { key: 'situacao_doc', label: 'Situação Documental (Laudo/Estudo)' },
               { key: 'cid', label: 'CID(s) / Diagnóstico — aceita mais de um' },
