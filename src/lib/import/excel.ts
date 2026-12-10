@@ -159,7 +159,8 @@ export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
   const sexo = achar(['sexo', 'genero']);
   const turno = achar(['turno que estuda', 'turno do aluno', 'turno', 'periodo']);
   const turma = achar(['turma', 'classe', 'sala']);
-  const ciclo = achar(['ano do ensino medio', 'ano ensino medio', 'ano em', 'ciclo']);
+  // Ano do Ensino Médio: aceita "Ano", "Série", "Ano/Série", "Ciclo" (mas não "Ano letivo" nem datas)
+  const ciclo = achar(['ano do ensino medio', 'ano ensino medio', 'ano em', 'ciclo', 'ano escolar', 'ano serie', 'serie', 'ano'], ['letivo', 'nascimento', 'nasc*', 'data', 'idade']);
   const serie = achar(['serie', 'ano escolar', 'ano serie', 'etapa']);
   const situacao_doc = achar(['situacao documental', 'situacao', 'documental', 'laudo', 'condicao'], ['contrato']);
   const observacoes = achar(['observac*', 'obs', 'detalhes']);
@@ -173,7 +174,10 @@ export function detectarMapeamentoAutomatico(headers: string[]): ColumnMapping {
 /**
  * Validação linha a linha com mapeamento
  */
-export function validarLinha(row: Record<string, any>, mapping: ColumnMapping, escolasExistentes: Escola[]): ParsedRow {
+/**
+ * @param escolaFixa usuário de escola: todos os alunos vão para a escola dele (a coluna Escola é ignorada)
+ */
+export function validarLinha(row: Record<string, any>, mapping: ColumnMapping, escolasExistentes: Escola[], escolaFixa?: Escola | null): ParsedRow {
   const errors: string[] = [];
   const warnings: string[] = [];
 
@@ -189,9 +193,12 @@ export function validarLinha(row: Record<string, any>, mapping: ColumnMapping, e
 
   const codigo = String(getVal('codigo') || '').trim() || `ALU-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
-  const escolaNome = String(getVal('escola_nome') || '').trim();
+  let escolaNome = String(getVal('escola_nome') || '').trim();
   let escolaId = '';
-  if (escolaNome) {
+  if (escolaFixa) {
+    escolaId = escolaFixa.id;
+    escolaNome = escolaFixa.nome;
+  } else if (escolaNome) {
     const match = escolasExistentes.find(e => 
       e.nome.toLowerCase().includes(escolaNome.toLowerCase()) ||
       escolaNome.toLowerCase().includes(e.nome.toLowerCase()) ||

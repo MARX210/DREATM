@@ -28,7 +28,10 @@ import { ACCEPT_IMPORTACAO, DESCRICAO_IMPORTACAO, TEXTO_LIMITES_IMPORTACAO } fro
 import { baixarModelo, FORMATOS_MODELO, FormatoModelo } from '../lib/import/modelos';
 
 export const ImportarView: React.FC = () => {
-  const { escolas, turmas, alunos, importarAlunosEmLote } = useAppStore();
+  const { escolas, turmas, alunos, importarAlunosEmLote, ehNucleo, minhaEscola, currentUser } = useAppStore();
+  // Usuário de escola: todos os alunos vão para a escola dele; Professor(a) de AEE: ficam vinculados a ele(a)
+  const escolaFixa = ehNucleo ? null : (minhaEscola || null);
+  const ehProfessor = currentUser.papel === 'professor_aee';
 
   // Aviso rápido ao abrir a importação (pode fechar; volta a aparecer na próxima vez que abrir)
   const [avisoAberto, setAvisoAberto] = useState(true);
@@ -122,7 +125,7 @@ export const ImportarView: React.FC = () => {
       return;
     }
 
-    const validadas = linhasBrutas.map(row => validarLinha(row, mapeamento, escolas));
+    const validadas = linhasBrutas.map(row => validarLinha(row, mapeamento, escolas, escolaFixa));
     setLinhasValidadas(validadas);
     setPasso(3);
   };
@@ -185,13 +188,20 @@ export const ImportarView: React.FC = () => {
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
               Importação de Planilha de Alunos
             </h1>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">
-              Exclusivo do Núcleo
+            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${ehNucleo ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}`}>
+              {ehNucleo ? 'Toda a regional' : (minhaEscola?.nome || 'Sua escola')}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Assistente passo a passo para carregar planilhas de matrículas com validação de dados em tempo real.
+            Assistente passo a passo para carregar planilhas de matrículas (Excel, CSV, Word ou PDF exportado do sistema da escola) com validação em tempo real.
           </p>
+          {!ehNucleo && (
+            <p id="aviso-importacao-escola" className="mt-2 text-[11px] sm:text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+              {ehProfessor
+                ? 'Os alunos importados entram na sua escola e ficam vinculados a você como Professor(a) de AEE. A coluna Escola da planilha não é necessária.'
+                : 'Os alunos importados entram direto na sua escola. A coluna Escola da planilha não é necessária.'}
+            </p>
+          )}
         </div>
 
         <div id="baixar-modelo" className="w-full lg:w-auto">
@@ -343,7 +353,7 @@ export const ImportarView: React.FC = () => {
             {[
               { key: 'nome', label: 'Nome do Aluno *', obrigatorio: true },
               { key: 'codigo', label: 'Código / Matrícula' },
-              { key: 'escola_nome', label: 'Escola / Unidade Escolar *', obrigatorio: true },
+              ...(ehNucleo ? [{ key: 'escola_nome', label: 'Escola / Unidade Escolar *', obrigatorio: true }] : []),
               { key: 'data_nascimento', label: 'Data de Nascimento' },
               { key: 'idade', label: 'Idade Informada' },
               { key: 'sexo', label: 'Sexo (M/F)' },
@@ -357,7 +367,7 @@ export const ImportarView: React.FC = () => {
               { key: 'contrato_acompanhante', label: 'Tem Acompanhante?' },
               { key: 'necessita_professor', label: 'Necessita Professor AEE' },
               { key: 'necessita_acompanhante', label: 'Necessita Acompanhante' },
-              { key: 'professor_aee', label: 'Nome do Professor de AEE' },
+              ...(ehProfessor ? [] : [{ key: 'professor_aee', label: 'Nome do Professor de AEE' }]),
               { key: 'acompanhante', label: 'Nome do Acompanhante' },
               { key: 'observacoes', label: 'Observações' },
             ].map(col => (

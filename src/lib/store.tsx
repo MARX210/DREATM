@@ -893,7 +893,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [currentUser.id, currentUser.email, registrarLog, limparSessaoLocal]);
 
   const importarAlunosEmLote = useCallback(async (linhasValidadas: any[], arquivoNome?: string) => {
-    if (!ehNucleo) return { success: false, totalImportados: 0, error: 'Apenas o Núcleo pode importar planilhas' };
+    // Núcleo importa para qualquer escola. Usuário de escola importa só para a escola dele;
+    // o(a) Professor(a) de AEE importa e os alunos ficam vinculados a ele(a).
+    if (!ehNucleo && !minhaEscolaId) return { success: false, totalImportados: 0, error: 'Seu usuário não está vinculado a uma escola.' };
+    if (ehProfessor && !meuProfissionalId) {
+      return { success: false, totalImportados: 0, error: 'Seu cadastro de Professor(a) de AEE ainda não está ligado ao seu usuário. Peça ao Núcleo para conferir em Usuários.' };
+    }
 
     const agora = new Date().toISOString();
     const escolas = [...escolasState];
@@ -906,7 +911,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     for (const linha of linhasValidadas.filter((r: any) => r.valida)) {
       const { escola_nome, turma_nome, professor_nome, acompanhante_nome, ...dados } = linha.normalized;
 
-      let escolaId: string = dados.escola_id;
+      let escolaId: string = ehNucleo ? dados.escola_id : (minhaEscolaId as string);
       if (!escolaId) {
         let esc = escolas.find(e => mesma(e.nome, escola_nome));
         if (!esc) {
@@ -932,8 +937,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       }
 
-      let profId: string | null = null;
-      if (professor_nome) {
+      let profId: string | null = ehProfessor ? meuProfissionalId : null;
+      if (professor_nome && !ehProfessor) {
         let p = profs.find(x => x.escola_id === escolaId && x.tipo === 'professor_aee' && mesma(x.nome, professor_nome));
         if (!p) {
           p = { id: generateUUID(), escola_id: escolaId, nome: professor_nome, tipo: 'professor_aee', ativo: true, created_at: agora } as Profissional;
@@ -956,7 +961,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...(temAcomp ? { contrato_acompanhante: true, necessita_acompanhante: true } : {}),
       };
 
-      const idx = alunos.findIndex(x => x.codigo.toLowerCase() === String(dados.codigo).toLowerCase());
+      const idx = alunos.findIndex(x => x.codigo.toLowerCase() === String(dados.codigo).toLowerCase() && (ehNucleo || x.escola_id === escolaId));
       if (idx >= 0) {
         alunos[idx] = { ...alunos[idx], ...preenchidos, ...vinculos, ativo: true, updated_by: currentUser.id, updated_at: agora } as Aluno;
       } else {
@@ -975,7 +980,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setAlunosState(alunos);
     registrarLog('IMPORTACAO_EXCEL', 'alunos', undefined, { total, data_hora: agora, arquivo: arquivoNome || '' });
     return { success: total > 0, totalImportados: total, importadoEm: agora, error: total ? undefined : 'Nenhuma linha válida.' };
-  }, [ehNucleo, currentUser.id, currentUser.nome, escolasState, turmasState, profissionaisState, alunosState, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, ehProfessor, meuProfissionalId, currentUser.id, currentUser.nome, escolasState, turmasState, profissionaisState, alunosState, registrarLog]);
 
   const value = useMemo(() => ({
     isAuthenticated,

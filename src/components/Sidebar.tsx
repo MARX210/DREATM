@@ -103,15 +103,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icone: FileText,
       visivel: true,
     },
-    // Itens exclusivos do Núcleo
     {
       id: 'importar' as TelaAtiva,
       label: 'Importar Planilha',
-      descricao: 'Carga Excel / CSV com Validação',
+      descricao: ehNucleo ? 'Carga Excel / CSV com Validação' : 'Puxar alunos de planilha ou sistema',
       icone: UploadCloud,
-      visivel: ehNucleo,
-      apenasNucleo: true,
+      visivel: true,
     },
+    // Itens exclusivos do Núcleo
     {
       id: 'usuarios' as TelaAtiva,
       label: 'Usuários',
