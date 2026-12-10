@@ -24,6 +24,7 @@ import {
   Eye,
   EyeOff
 } from 'lucide-react';
+import { rotuloAnoCompleto } from '../lib/anoEnsino';
 
 interface EstudoDeCasoModalProps {
   aluno: AlunoComStatus;
@@ -108,7 +109,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         dre: 'DRE Altamira (Transamazônica)',
         diretor: escolaAluno?.diretor_nome || '',
         telefone_diretor: escolaAluno?.telefone || '',
-        ano_etapa: aluno.serie || '',
+        ano_etapa: aluno.serie || rotuloAnoCompleto(aluno.ciclo),
         turma: turmaAluno?.nome || '',
         turno: turnoAlunoCod ? ROTULO_TURNO_DOC[turnoAlunoCod] : '',
         quantitativo_estudantes: 30,

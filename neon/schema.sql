@@ -40,7 +40,8 @@ CREATE INDEX IF NOT EXISTS app_records_updated_idx ON app_records (module, updat
 -- regras do original: código único de escola e de aluno; numeração única de ofício por ano
 CREATE UNIQUE INDEX IF NOT EXISTS app_records_escola_codigo_uq ON app_records ((data->>'codigo')) WHERE module = 'escolas';
 CREATE UNIQUE INDEX IF NOT EXISTS app_records_aluno_codigo_uq ON app_records ((data->>'codigo')) WHERE module = 'alunos';
-CREATE UNIQUE INDEX IF NOT EXISTS app_records_oficio_numero_uq ON app_records ((data->>'ano'), (data->>'numero')) WHERE module = 'oficios';
+-- numeração de ofício única por ano dentro de cada escola (e no Núcleo, onde escola_id é vazio)
+CREATE UNIQUE INDEX IF NOT EXISTS app_records_oficio_numero_uq ON app_records ((COALESCE(escola_id, '')), (data->>'ano'), (data->>'numero')) WHERE module = 'oficios';
 
 -- Trilha de auditoria (LGPD)
 CREATE TABLE IF NOT EXISTS audit_log (

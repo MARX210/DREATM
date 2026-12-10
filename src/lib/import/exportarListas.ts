@@ -1,3 +1,4 @@
+import { rotuloAno } from '../anoEnsino';
 /**
  * Exportação da listagem de alunos em vários formatos, com colunas organizadas e rótulos em português.
  */
@@ -28,8 +29,7 @@ function linhasAlunos(alunos: any[]) {
     'Município': a.escola_municipio || '',
     'Turma': a.turma_nome || '',
     'Turno': a.turno_efetivo ? ROTULO_TURNO_CURTO[a.turno_efetivo as keyof typeof ROTULO_TURNO_CURTO] : '',
-    'Série': a.serie || '',
-    'Ciclo': a.ciclo ? `${a.ciclo}º Ciclo` : '',
+    'Ano do Ensino Médio': rotuloAno(a.ciclo),
     'Data de Nascimento': a.data_nascimento ? new Date(a.data_nascimento + 'T12:00:00').toLocaleDateString('pt-BR') : '',
     'Idade': a.idade_calculada ?? a.idade_informada ?? '',
     'Sexo': a.sexo === 'M' ? 'Masculino' : a.sexo === 'F' ? 'Feminino' : '',

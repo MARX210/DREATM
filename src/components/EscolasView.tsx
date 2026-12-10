@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useAppStore } from '../lib/store';
 import { Escola, Turma, Profissional, MunicipioDRE, MUNICIPIOS_DRE } from '../types';
 import { StatusBadge } from './StatusBadge';
+import { rotuloAno } from '../lib/anoEnsino';
 import { 
   School, 
   MapPin, 
@@ -766,7 +767,7 @@ export const EscolasView: React.FC<EscolasViewProps> = ({
                                 <div className="text-[10px] text-slate-400 font-mono">{aluno.codigo}</div>
                               </td>
                               <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                                {aluno.turma_nome || aluno.serie || 'Sem turma'}
+                                {aluno.turma_nome || rotuloAno(aluno.ciclo) || 'Sem turma'}
                               </td>
                               <td className="py-2.5 px-3 font-semibold text-slate-800">
                                 {aluno.cid ? (

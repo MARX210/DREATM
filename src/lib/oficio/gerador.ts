@@ -1,13 +1,76 @@
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle } from 'docx';
-import { Oficio, AlunoComStatus } from '../../types';
+import { Oficio, AlunoComStatus, Escola } from '../../types';
 import { ROTULOS_SITUACAO_DOC } from '../status';
 
-export function formatarNumeroOficio(numero: number, ano: number): string {
-  const numPad = String(numero).padStart(3, '0');
-  return `Ofício nº ${numPad}/${ano} – NEE/DRE ALTAMIRA`;
+/**
+ * Quem emite o ofício:
+ *  - Núcleo de Educação Especial da DRE Altamira → envia à SEDUC/DEEI (Belém);
+ *  - Escola → envia ao Núcleo da DRE Altamira.
+ * A numeração é separada: cada escola tem a sua sequência anual, e o Núcleo tem a dele.
+ */
+export interface RemetenteOficio {
+  tipo: 'nucleo' | 'escola';
+  /** Linhas do timbre (a última aparece em destaque) */
+  timbre: string[];
+  /** Sigla que vai no número do ofício */
+  sigla: string;
+  /** Cidade de onde o ofício é emitido (local e data) */
+  cidade: string;
+  /** Cidade do destinatário */
+  cidadeDestino: string;
+  /** Destinatário padrão sugerido no formulário */
+  destinatarioPadrao: string;
+  /** Linhas abaixo do nome de quem assina */
+  assinatura: string[];
+  /** Quem responde a este ofício (para os textos da tela) */
+  respondente: string;
 }
 
-export function formatarDataExtenso(dataStr?: string): string {
+export const DESTINATARIO_SEDUC = 'SEDUC/DEEI — Diretoria de Educação Especial Inclusiva';
+export const DESTINATARIO_DRE = 'DRE Altamira — Núcleo de Educação Especial (NEE)';
+
+export function remetenteDoOficio(oficio: Pick<Oficio, 'escola_id'> | null | undefined, escola?: Escola | null): RemetenteOficio {
+  if (oficio?.escola_id && escola) {
+    const cidade = String(escola.municipio || 'Altamira');
+    return {
+      tipo: 'escola',
+      timbre: [
+        'GOVERNO DO ESTADO DO PARÁ',
+        'SECRETARIA DE ESTADO DE EDUCAÇÃO — SEDUC',
+        'DIRETORIA REGIONAL DE ENSINO — DRE ALTAMIRA',
+        escola.nome.toUpperCase(),
+      ],
+      sigla: escola.nome.toUpperCase(),
+      cidade,
+      cidadeDestino: 'Altamira - PA',
+      destinatarioPadrao: DESTINATARIO_DRE,
+      assinatura: [escola.nome, `${cidade} - PA`],
+      respondente: 'DRE Altamira',
+    };
+  }
+  return {
+    tipo: 'nucleo',
+    timbre: [
+      'GOVERNO DO ESTADO DO PARÁ',
+      'SECRETARIA DE ESTADO DE EDUCAÇÃO — SEDUC',
+      'DIRETORIA REGIONAL DE ENSINO — DRE ALTAMIRA',
+      'NÚCLEO DE EDUCAÇÃO ESPECIAL (NEE)',
+    ],
+    sigla: 'NEE/DRE ALTAMIRA',
+    cidade: 'Altamira',
+    cidadeDestino: 'Belém - PA',
+    destinatarioPadrao: DESTINATARIO_SEDUC,
+    assinatura: ['Diretoria Regional de Ensino — DRE Altamira', 'SEDUC — Secretaria de Estado de Educação do Pará'],
+    respondente: 'SEDUC/DEEI',
+  };
+}
+
+export function formatarNumeroOficio(numero: number, ano: number, sigla = 'NEE/DRE ALTAMIRA'): string {
+  const numPad = String(numero).padStart(3, '0');
+  return `Ofício nº ${numPad}/${ano} – ${sigla}`;
+}
+
+export function formatarDataExtenso(dataStr?: string, cidade = 'Altamira'): string {
   const data = dataStr ? new Date(dataStr) : new Date();
   const meses = [
     'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
@@ -16,13 +79,14 @@ export function formatarDataExtenso(dataStr?: string): string {
   const dia = data.getDate();
   const mes = meses[data.getMonth()];
   const ano = data.getFullYear();
-  return `Altamira - PA, ${dia} de ${mes} de ${ano}.`;
+  return `${cidade} - PA, ${dia} de ${mes} de ${ano}.`;
 }
 
 /**
  * Monta o texto padrão de corpo de ofício para determinada demanda
  */
-export function gerarTextoPadraoOficio(tipoDemanda: string, nomeEscola?: string): string {
+export function gerarTextoPadraoOficio(tipoDemanda: string, nomeEscola?: string, remetente: 'nucleo' | 'escola' = 'nucleo'): string {
+  if (remetente === 'escola') return gerarTextoPadraoOficioEscola(tipoDemanda, nomeEscola);
   const escolaRef = nomeEscola ? `na unidade escolar ${nomeEscola}` : 'nas unidades escolares da regional';
   
   if (tipoDemanda === 'sem_professor') {
@@ -40,12 +104,28 @@ export function gerarTextoPadraoOficio(tipoDemanda: string, nomeEscola?: string)
   return `Cumprimentando-o cordialmente, dirigimo-nos a Vossa Senhoria por meio deste Núcleo de Educação Especial da DRE Altamira para encaminhar o relatório consolidado de demandas e pendências de atendimento aos estudantes da Educação Especial, solicitando providências tempestivas por parte desta Secretaria de Estado de Educação.`;
 }
 
+/** Textos padrão quando quem escreve é a escola, dirigindo-se ao Núcleo da DRE Altamira. */
+function gerarTextoPadraoOficioEscola(tipoDemanda: string, nomeEscola?: string): string {
+  const escola = nomeEscola ? `a ${nomeEscola}` : 'esta unidade escolar';
+  if (tipoDemanda === 'sem_professor') {
+    return `Cumprimentando-o cordialmente, ${escola} vem, por meio deste, solicitar ao Núcleo de Educação Especial da Diretoria Regional de Ensino de Altamira (DRE Altamira) providências para a lotação de Professor(a) com habilitação em Atendimento Educacional Especializado (AEE) para atender aos estudantes matriculados nesta escola.\n\nOs estudantes relacionados no quadro abaixo possuem necessidades específicas e, sem o profissional de AEE, ficam prejudicados o atendimento especializado e as adaptações curriculares de que necessitam.`;
+  }
+  if (tipoDemanda === 'sem_acompanhante') {
+    return `Cumprimentando-o cordialmente, ${escola} vem, por meio deste, solicitar ao Núcleo de Educação Especial da DRE Altamira a designação de profissional de Apoio Escolar / Acompanhante Especializado para os estudantes relacionados abaixo.\n\nOs alunos demandam auxílio contínuo para locomoção, higiene, alimentação e mediação pedagógica em sala de aula comum, conforme laudos e relatórios pedagógicos arquivados na escola.`;
+  }
+  if (tipoDemanda === 'contrato_pendente') {
+    return `Cumprimentando-o cordialmente, ${escola} vem, por meio deste, solicitar ao Núcleo de Educação Especial da DRE Altamira apoio para a regularização da situação contratual dos acompanhantes que atuam junto aos estudantes da Educação Especial desta unidade.`;
+  }
+  return `Cumprimentando-o cordialmente, ${escola} vem, por meio deste, encaminhar ao Núcleo de Educação Especial da DRE Altamira a relação de demandas e pendências de atendimento aos estudantes da Educação Especial desta unidade, solicitando as providências cabíveis.`;
+}
+
 /**
  * Gera arquivo DOCX formatado para download
  */
-export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComStatus[]): Promise<Blob> {
-  const numeroFormatado = formatarNumeroOficio(oficio.numero, oficio.ano);
-  const dataExtenso = formatarDataExtenso(oficio.emitido_em);
+export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComStatus[], escola?: Escola | null): Promise<Blob> {
+  const rem = remetenteDoOficio(oficio, escola);
+  const numeroFormatado = formatarNumeroOficio(oficio.numero, oficio.ano, rem.sigla);
+  const dataExtenso = formatarDataExtenso(oficio.emitido_em, rem.cidade);
 
   const doc = new Document({
     sections: [
@@ -65,10 +145,13 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
           new Paragraph({
             alignment: AlignmentType.CENTER,
             children: [
-              new TextRun({ text: 'GOVERNO DO ESTADO DO PARÁ', bold: true, size: 22 }),
-              new TextRun({ text: 'SECRETARIA DE ESTADO DE EDUCAÇÃO — SEDUC', break: 1, bold: true, size: 20 }),
-              new TextRun({ text: 'DIRETORIA REGIONAL DE ENSINO — DRE ALTAMIRA', break: 1, bold: true, size: 18 }),
-              new TextRun({ text: 'NÚCLEO DE EDUCAÇÃO ESPECIAL (NEE)', break: 1, bold: true, size: 18, color: '0284c7' }),
+              ...rem.timbre.map((linha, i) => new TextRun({
+                text: linha,
+                break: i === 0 ? undefined : 1,
+                bold: true,
+                size: i === 0 ? 22 : i === 1 ? 20 : 18,
+                color: i === rem.timbre.length - 1 ? '0284c7' : undefined,
+              })),
             ],
             spacing: { after: 400 },
           }),
@@ -92,7 +175,7 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
             children: [
               new TextRun({ text: 'A Sua Senhoria', size: 20 }),
               new TextRun({ text: oficio.destinatario, break: 1, bold: true, size: 20 }),
-              new TextRun({ text: 'Belém - PA', break: 1, size: 20 }),
+              new TextRun({ text: rem.cidadeDestino, break: 1, size: 20 }),
             ],
             spacing: { after: 300 },
           }),
@@ -157,9 +240,9 @@ export async function gerarOficioDOCX(oficio: Oficio, alunosAfetados: AlunoComSt
             alignment: AlignmentType.CENTER,
             children: [
               new TextRun({ text: '_____________________________________________________', color: '94a3b8' }),
-              new TextRun({ text: oficio.criado_por_nome || 'Diretor do Núcleo de Educação Especial', break: 1, bold: true, size: 20 }),
-              new TextRun({ text: 'Diretoria Regional de Ensino — DRE Altamira', break: 1, size: 18 }),
-              new TextRun({ text: 'SEDUC — Secretaria de Estado de Educação do Pará', break: 1, size: 16, italics: true }),
+              new TextRun({ text: oficio.criado_por_nome || (rem.tipo === 'escola' ? 'Direção da Escola' : 'Diretor do Núcleo de Educação Especial'), break: 1, bold: true, size: 20 }),
+              new TextRun({ text: rem.assinatura[0], break: 1, size: 18 }),
+              new TextRun({ text: rem.assinatura[1], break: 1, size: 16, italics: true }),
             ],
             spacing: { after: 200 },
           }),

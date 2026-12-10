@@ -96,15 +96,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badge: totalPendencias,
       badgeCor: 'bg-amber-100 text-amber-800 border-amber-200',
     },
-    // Itens exclusivos do Núcleo
     {
       id: 'oficios' as TelaAtiva,
-      label: 'Ofícios à SEDUC',
-      descricao: 'Gerador e Controle de Respostas',
+      label: ehNucleo ? 'Ofícios' : 'Ofícios à DRE',
+      descricao: ehNucleo ? 'À SEDUC/DEEI e recebidos das escolas' : 'Solicitações ao Núcleo da DRE Altamira',
       icone: FileText,
-      visivel: ehNucleo,
-      apenasNucleo: true,
+      visivel: true,
     },
+    // Itens exclusivos do Núcleo
     {
       id: 'importar' as TelaAtiva,
       label: 'Importar Planilha',

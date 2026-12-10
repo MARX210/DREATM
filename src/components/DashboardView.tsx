@@ -4,6 +4,7 @@ import { separarCids } from '../lib/cid';
 import { turnoDoAluno, ROTULO_TURNO_CURTO } from '../lib/turno';
 import { useAppStore } from '../lib/store';
 import { StatusAtendimento, MUNICIPIOS_DRE } from '../types';
+import { OPCOES_ANO, rotuloAno } from '../lib/anoEnsino';
 import { STATUS_SEMAFORO_CONFIG } from '../lib/status';
 import { LegendaSemaforo } from './LegendaSemaforo';
 import { 
@@ -325,12 +326,12 @@ export const DashboardView: React.FC<DashboardProps> = ({
     };
   }, [alunosFiltrados]);
 
-  // 7. Distribuição por Ciclos, Turnos e Faixas Etárias
+  // 7. Distribuição por Ano do Ensino Médio, Turnos e Faixas Etárias
   const dadosGraficoCiclosTurnos = useMemo(() => {
     const ciclosCount: Record<string, { total: number; ok: number }> = {
-      '1º Ciclo (Fundamental)': { total: 0, ok: 0 },
-      '2º Ciclo (Ensino Médio)': { total: 0, ok: 0 },
-      '3º Ciclo (EJA / Noturno)': { total: 0, ok: 0 },
+      '1º Ano': { total: 0, ok: 0 },
+      '2º Ano': { total: 0, ok: 0 },
+      '3º Ano': { total: 0, ok: 0 },
     };
 
     const turnosCount: Record<string, number> = {
@@ -355,12 +356,8 @@ export const DashboardView: React.FC<DashboardProps> = ({
     };
 
     alunosFiltrados.forEach(a => {
-      // Ciclo
-      const cicloKey = a.ciclo === 1 
-        ? '1º Ciclo (Fundamental)' 
-        : a.ciclo === 3 
-          ? '3º Ciclo (EJA / Noturno)' 
-          : '2º Ciclo (Ensino Médio)';
+      // Ano do Ensino Médio (cadastro sem ano conta como 1º Ano, que é o padrão do formulário)
+      const cicloKey = rotuloAno(a.ciclo) || '1º Ano';
       ciclosCount[cicloKey].total++;
       if (a.status_atendimento === 'ok') ciclosCount[cicloKey].ok++;
 
@@ -460,7 +457,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl">
             {ehNucleo 
-              ? 'Métricas completas de atendimento: semáforo, laudos e diagnósticos, recursos humanos, polos regionais, turnos e ciclos.' 
+              ? 'Métricas completas de atendimento: semáforo, laudos e diagnósticos, recursos humanos, polos regionais, turnos e anos do Ensino Médio.' 
               : 'Indicadores completos de conformidade e perfil dos estudantes matriculados nesta unidade escolar.'}
           </p>
         </div>
@@ -541,10 +538,10 @@ export const DashboardView: React.FC<DashboardProps> = ({
             </div>
           )}
 
-          {/* Filtro Ciclo */}
+          {/* Filtro Ano do Ensino Médio */}
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-              Etapa / Ciclo
+              Ano (Ensino Médio)
             </label>
             <select
               id="select-filtro-ciclo"
@@ -552,10 +549,8 @@ export const DashboardView: React.FC<DashboardProps> = ({
               onChange={(e) => setCicloFiltro(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-medium text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[40px]"
             >
-              <option value="todos">Todos os Ciclos</option>
-              <option value="1">1º Ciclo (Ensino Fundamental)</option>
-              <option value="2">2º Ciclo (Ensino Médio)</option>
-              <option value="3">3º Ciclo (Médio Final / EJA)</option>
+              <option value="todos">Todos os Anos</option>
+              {OPCOES_ANO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
             </select>
           </div>
         </div>
@@ -726,7 +721,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
             }`}
           >
             <GraduationCap className="w-3.5 h-3.5" />
-            <span>Ciclos, Turnos & Idades</span>
+            <span>Anos, Turnos & Idades</span>
           </button>
         </div>
       </div>
@@ -826,7 +821,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
               </p>
               <ExplicacaoGrafico
                 mostra={"Os mesmos grupos do semáforo, mas em número de alunos em vez de percentual."}
-                calculo={"Cada barra soma os alunos que estão naquela situação, considerando os filtros de município, escola e ciclo escolhidos no topo do painel."}
+                calculo={"Cada barra soma os alunos que estão naquela situação, considerando os filtros de município, escola e ano escolhidos no topo do painel."}
                 leitura={"Use para saber quantos profissionais faltam: por exemplo, a barra 'Falta Professor AEE' é o número de alunos que precisam de um professor de AEE e ainda não têm."}
               />
 
@@ -1206,15 +1201,15 @@ export const DashboardView: React.FC<DashboardProps> = ({
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-1">
                 <GraduationCap className="w-4 h-4 text-teal-600" />
-                Por Etapa de Ensino (Ciclos)
+                Por Ano do Ensino Médio
               </h2>
               <p className="text-xs text-slate-500 mb-2">
-                Fundamental, Médio e EJA
+                1º, 2º e 3º Ano
               </p>
               <ExplicacaoGrafico
-                mostra={"Quantos alunos há em cada ciclo de ensino (1º ciclo – Fundamental, 2º ciclo – Ensino Médio, 3º ciclo – EJA / Noturno) e quantos estão com atendimento regular."}
-                calculo={"Cada aluno conta uma vez, pelo ciclo marcado no cadastro. A barra mais escura é o total; a mais clara, os que estão com atendimento regular."}
-                leitura={"Quando a barra clara fica bem menor que a escura, aquele ciclo tem muitos alunos ainda sem o apoio completo."}
+                mostra={"Quantos alunos há em cada ano do Ensino Médio (1º, 2º e 3º Ano) e quantos estão com atendimento regular."}
+                calculo={"Cada aluno conta uma vez, pelo ano marcado no cadastro. A barra mais escura é o total; a mais clara, os que estão com atendimento regular."}
+                leitura={"Quando a barra clara fica bem menor que a escura, aquele ano tem muitos alunos ainda sem o apoio completo."}
               />
 
               <div className="h-56 w-full">

@@ -6,6 +6,7 @@ import { LegendaSemaforo } from './LegendaSemaforo';
 import { AlunoModal } from './AlunoModal';
 import { EstudoDeCasoModal } from './EstudoDeCasoModal';
 import { PEIModal } from './PEIModal';
+import { OPCOES_ANO, rotuloAno } from '../lib/anoEnsino';
 import { BotaoExportarLista } from './BotaoExportarLista';
 import { 
   Search, 
@@ -97,7 +98,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
         return false;
       }
 
-      // Filtro de Ciclo
+      // Filtro de Ano (Ensino Médio)
       if (filtroCiclo !== 'todos' && String(a.ciclo) !== filtroCiclo) {
         return false;
       }
@@ -253,10 +254,8 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
               onChange={(e) => setFiltroCiclo(e.target.value)}
               className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-700 focus:ring-2 focus:ring-sky-500"
             >
-              <option value="todos">Todos os Ciclos</option>
-              <option value="1">1º Ciclo (Fundamental)</option>
-              <option value="2">2º Ciclo (Médio)</option>
-              <option value="3">3º Ciclo (Médio Final)</option>
+              <option value="todos">Todos os Anos</option>
+              {OPCOES_ANO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
             </select>
           </div>
         </div>
@@ -353,7 +352,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
                           )}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {aluno.turma_nome} {aluno.serie && `(${aluno.serie})`}
+                          {aluno.turma_nome} {aluno.ciclo ? `(${rotuloAno(aluno.ciclo)})` : ''}
                         </div>
                       </td>
 

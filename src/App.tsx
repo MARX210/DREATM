@@ -41,7 +41,7 @@ function AppContent() {
   }
 
   // Redirecionamento se usuário tentar acessar tela restrita ao núcleo
-  const telasExclusivasNucleo: TelaAtiva[] = ['oficios', 'importar', 'usuarios'];
+  const telasExclusivasNucleo: TelaAtiva[] = ['importar', 'usuarios'];
   const telaEfetiva: TelaAtiva = (!ehNucleo && telasExclusivasNucleo.includes(telaAtiva)) 
     ? 'dashboard' 
     : telaAtiva;
