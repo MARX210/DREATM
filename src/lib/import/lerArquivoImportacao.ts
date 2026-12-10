@@ -183,7 +183,11 @@ export async function lerArquivoImportacao(file: File): Promise<ResultadoLeitura
   else {
     const wb = XLSX.read(bytes, { type: 'array', cellDates: true });
     sheetNames = wb.SheetNames;
-    const abas = wb.SheetNames.map(n => XLSX.utils.sheet_to_json<Celula[]>(wb.Sheets[n], { header: 1, defval: '', raw: true }));
+    // abas de instruções (ex.: "Como preencher" do modelo) não são a lista de alunos
+    const ehGuia = (n: string) => /como preencher|instru|orienta|leia-?me|ajuda/i.test(n);
+    const abas = wb.SheetNames.map(n => ehGuia(n) && wb.SheetNames.some(o => !ehGuia(o))
+      ? []
+      : XLSX.utils.sheet_to_json<Celula[]>(wb.Sheets[n], { header: 1, defval: '', raw: true }));
     matriz = maiorTabela(abas);
     const idx = abas.indexOf(matriz);
     origem = idx >= 0 ? `aba "${wb.SheetNames[idx]}"` : 'planilha';

@@ -402,6 +402,8 @@ export async function tabelaDoPdf(bytes: Uint8Array): Promise<string[][]> {
   const ultimaCab = blocoCab[blocoCab.length - 1];
   const dados: Linha[] = [];
   const paginas = [...new Set(linhas.filter(l => l.pagina >= cab.pagina).map(l => l.pagina))];
+  const ehGuia = (l: Linha) => /^\s*como preencher/i.test(textoLinha(l));
+  const guiaAntes = (pg: number) => linhas.some(l => l.pagina < pg && l.pagina >= cab.pagina && ehGuia(l));
   for (const pg of paginas) {
     let daPg = linhas.filter(l => l.pagina === pg);
     if (pg === cab.pagina) daPg = daPg.filter(l => l.y < ultimaCab.y - 0.5);
@@ -412,6 +414,10 @@ export async function tabelaDoPdf(bytes: Uint8Array): Promise<string[][]> {
       const rep = daPg.find(pareceCabecalho);
       if (rep) daPg = daPg.filter(l => l.y < rep.y - lh * 0.6 && !(rep.y - l.y <= lh * 1.3 && !/\d/.test(textoLinha(l)) && PADRAO_CAB.test(textoLinha(l))));
     }
+    // seção de instruções ("Como preencher…", ex.: guia do modelo do AEE Conecta): dali para baixo não é a lista
+    if (guiaAntes(pg)) continue;
+    const guia = linhas.find(l => l.pagina === pg && ehGuia(l));
+    if (guia) daPg = daPg.filter(l => l.y > guia.y + 0.5);
     const ehNumPagina = (l: Linha) => /^\s*(p[áa]g(ina)?\.?\s*)?\d+\s*((de|\/)\s*\d+)?\s*$/i.test(textoLinha(l));
     const todas = linhas.filter(l => l.pagina === pg);
     // número de página: primeira ou última linha da folha, afastada do resto do texto
