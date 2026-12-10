@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { neon } from '@neondatabase/serverless';
-import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHmac } from 'node:crypto';
+import { randomBytes, randomUUID, randomInt, scryptSync, timingSafeEqual, createHmac, createHash } from 'node:crypto';
+import nodemailer from 'nodemailer';
 import { put, get, del } from '@vercel/blob';
 
 // ---------- infraestrutura ----------
@@ -11,7 +12,10 @@ const verify = (senha: string, stored: string) => {
   try { const [salt, hex] = stored.split(':'); const a = scryptSync(senha, salt, 64); const b = Buffer.from(hex, 'hex'); return a.length === b.length && timingSafeEqual(a, b); } catch { return false; }
 };
 const sign = (v: string) => createHmac('sha256', secret()).update(v).digest('hex');
-const tokenFor = (id: string) => { const p = Buffer.from(JSON.stringify({ id, exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url'); return `${p}.${sign(p)}`; };
+// "pv" = impressão digital da senha: quando a senha muda (esqueci minha senha ou troca pelo Núcleo), as sessões antigas deixam de valer.
+const pvDe = (senhaHash: string) => createHash('sha256').update(String(senhaHash || '')).digest('hex').slice(0, 16);
+const tokenFor = (id: string, senhaHash: string) => { const p = Buffer.from(JSON.stringify({ id, pv: pvDe(senhaHash), exp: Date.now() + 8 * 60 * 60 * 1000 })).toString('base64url'); return `${p}.${sign(p)}`; };
+const safeEq = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODULES = ['escolas', 'profissionais', 'turmas', 'alunos', 'pdis', 'estudos_de_caso', 'peis', 'documentos', 'oficios'] as const;
 const PAPEIS = ['nucleo_diretor', 'nucleo_tecnico', 'diretor_escola', 'secretaria_escola', 'professor_aee'];
@@ -28,9 +32,12 @@ const getSession = async (req: VercelRequest) => {
   if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
   try {
     const p = JSON.parse(Buffer.from(payload, 'base64url').toString());
-    if (!p.id || p.exp < Date.now()) return null;
-    const rows = await sql()`SELECT id,nome,email,cargo,papel,escola_id,ativo,created_at,ultimo_acesso FROM app_users WHERE id=${p.id} AND ativo=true`;
-    return rows[0] || null;
+    if (!p.id || !p.pv || p.exp < Date.now()) return null;
+    const rows = await sql()`SELECT id,nome,email,cargo,papel,escola_id,ativo,created_at,ultimo_acesso,senha_hash FROM app_users WHERE id=${p.id} AND ativo=true`;
+    const u: any = rows[0];
+    if (!u || !safeEq(pvDe(u.senha_hash), String(p.pv))) return null;
+    delete u.senha_hash;
+    return u;
   } catch { return null; }
 };
 
@@ -119,6 +126,59 @@ const DOS_ALUNOS = ['pdis', 'estudos_de_caso', 'peis', 'documentos'];
 
 const nucleoAtivosDiretores = async () => Number((await sql()`SELECT count(*)::int AS c FROM app_users WHERE papel='nucleo_diretor' AND ativo=true`)[0].c);
 
+// ---------- e-mail (Gmail SMTP com "senha de app": mesmas variáveis do PULSO) ----------
+// GMAIL_USER e GMAIL_APP_PASSWORD na Vercel. Limite do Gmail: ~500 e-mails/dia somando todos os apps.
+const gmailUser = process.env.GMAIL_USER;
+const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
+const mailer = gmailUser && gmailPass ? nodemailer.createTransport({ service: 'gmail', auth: { user: gmailUser, pass: gmailPass } }) : null;
+const escHtml = (s: string) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as any)[c]);
+const primeiroNome = (n: string) => escHtml(String(n || '').trim().split(/\s+/)[0] || '');
+const emailHtml = (titulo: string, linhas: string[], destaque?: string) => `<!DOCTYPE html><html lang="pt-BR"><body style="margin:0;background:#0f172a;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;margin:0 auto;background:#1e293b;border:1px solid #334155;border-radius:16px">
+<tr><td style="padding:30px 24px;text-align:center;color:#f1f5f9">
+<div style="display:inline-block;padding:9px 16px;border-radius:12px;background:linear-gradient(90deg,#0ea5e9,#059669);background-color:#0ea5e9;color:#fff;font-weight:900;font-size:18px">AEE Conecta</div>
+<h1 style="font-size:20px;margin:22px 0 8px;color:#fff">${titulo}</h1>
+${linhas.map(l => `<p style="font-size:14px;line-height:1.5;color:#cbd5e1;margin:6px 0">${l}</p>`).join('')}
+${destaque ? `<div style="font-family:'Courier New',monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#38bdf8;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:14px 6px;margin:22px 0">${destaque}</div>` : ''}
+<p style="font-size:12px;color:#94a3b8;margin:16px 0 0">Se não foi você, ignore este e-mail e avise o administrador do sistema.</p>
+</td></tr></table>
+<p style="text-align:center;font-size:11px;color:#64748b;margin:12px 0 0">AEE Conecta · Gestão do Atendimento Educacional Especializado · MV_NEXUS</p>
+</body></html>`;
+const enviarEmail = async (para: string, assunto: string, html: string, texto: string) => {
+  if (!mailer) {
+    if (process.env.VERCEL) throw new Error('E-mail não configurado (GMAIL_USER / GMAIL_APP_PASSWORD).');
+    console.log(`\n[AEE Conecta Mail - DEV] Para ${para}: ${assunto}\n${texto}\n`); return;
+  }
+  await mailer.sendMail({ from: `"AEE Conecta" <${gmailUser}>`, to: para, subject: assunto, html, text: texto });
+};
+
+// ---------- esqueci minha senha ----------
+const RESET_MIN = 15;            // validade do código, em minutos
+const RESET_TENTATIVAS = 5;      // tentativas por código
+const RESET_POR_HORA = 5;        // códigos por e-mail a cada hora
+const MSG_RESET = 'Se o e-mail estiver cadastrado e ativo, você vai receber um código em instantes.';
+let resetTabelaOk = false;
+const garantirTabelaReset = async () => {
+  if (resetTabelaOk) return;
+  await sql()`CREATE TABLE IF NOT EXISTS password_resets (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+    code_hash text NOT NULL,
+    tentativas int NOT NULL DEFAULT 0,
+    expires_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now())`;
+  await sql()`CREATE INDEX IF NOT EXISTS password_resets_user_idx ON password_resets (user_id, created_at DESC)`;
+  resetTabelaOk = true;
+};
+// Guarda só o HMAC do código: quem ler o banco não descobre o código.
+const hashCodigo = (userId: string, codigo: string) => createHmac('sha256', secret()).update(`reset:${userId}:${codigo}`).digest('hex');
+const tokenReset = (userId: string, resetId: string) => { const p = Buffer.from(JSON.stringify({ k: 'reset', uid: userId, rid: resetId, exp: Date.now() + RESET_MIN * 60 * 1000 })).toString('base64url'); return `${p}.${sign(p)}`; };
+const lerTokenReset = (t: string): { uid: string; rid: string } | null => {
+  const [p, s] = String(t || '').split('.');
+  if (!p || !s || !safeEq(s, sign(p))) return null;
+  try { const o = JSON.parse(Buffer.from(p, 'base64url').toString()); return o.k === 'reset' && o.exp > Date.now() && UUID.test(o.uid) && UUID.test(o.rid) ? { uid: o.uid, rid: o.rid } : null; } catch { return null; }
+};
+
 // ---------- handler ----------
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin');
@@ -147,11 +207,82 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!u || !verify(senha, u.senha_hash)) { await audit(null, 'LOGIN_FALHA', 'auth', null, { email }); return json(res, 401, { error: 'E-mail ou senha inválidos.' }); }
       if (!u.ativo) return json(res, 403, { error: 'Este usuário está INATIVO. Procure o Núcleo da DRE Altamira para reativação do acesso.' });
       await sql()`UPDATE app_users SET ultimo_acesso=now() WHERE id=${u.id}`;
-      res.setHeader('Set-Cookie', `dre_session=${tokenFor(u.id)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800`);
+      res.setHeader('Set-Cookie', `dre_session=${tokenFor(u.id, u.senha_hash)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800`);
       return json(res, 200, { user: publicUser({ ...u, ultimo_acesso: new Date().toISOString() }) });
     }
     if (path[0] === 'auth' && path[1] === 'logout' && req.method === 'POST') {
       res.setHeader('Set-Cookie', 'dre_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0'); return json(res, 200, { ok: true });
+    }
+
+    // ----- esqueci minha senha: 1) pedir código por e-mail -----
+    if (path[0] === 'auth' && path[1] === 'esqueci-senha' && req.method === 'POST') {
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 254) : '';
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(res, 400, { error: 'Informe um e-mail válido.' });
+      await garantirTabelaReset();
+      const u: any = (await sql()`SELECT id,nome,email,ativo FROM app_users WHERE lower(email)=${email} LIMIT 1`)[0];
+      // Resposta sempre igual: ninguém descobre quais e-mails estão cadastrados.
+      if (!u || !u.ativo) return json(res, 200, { ok: true, message: MSG_RESET });
+      const rec: any = (await sql()`SELECT count(*)::int AS hora, count(*) FILTER (WHERE created_at > now() - interval '1 minute')::int AS minuto FROM password_resets WHERE user_id=${u.id} AND created_at > now() - interval '1 hour'`)[0];
+      if (rec.minuto > 0 || rec.hora >= RESET_POR_HORA) return json(res, 200, { ok: true, message: MSG_RESET });
+      const codigo = randomInt(0, 1_000_000).toString().padStart(6, '0');
+      const nova: any = (await sql()`INSERT INTO password_resets(user_id,code_hash,expires_at) VALUES (${u.id},${hashCodigo(u.id, codigo)},now() + make_interval(mins => ${RESET_MIN})) RETURNING id`)[0];
+      try {
+        await enviarEmail(u.email, 'Seu código para redefinir a senha — AEE Conecta',
+          emailHtml('Redefinição de senha', [`Olá${primeiroNome(u.nome) ? ', ' + primeiroNome(u.nome) : ''}!`, `Use o código abaixo no AEE Conecta para criar uma nova senha. Ele vale por ${RESET_MIN} minutos.`], codigo),
+          `Seu código para redefinir a senha do AEE Conecta é ${codigo}. Ele vale por ${RESET_MIN} minutos. Se não foi você, ignore este e-mail.`);
+      } catch (e: any) {
+        console.error('esqueci-senha email', e?.message);
+        await sql()`DELETE FROM password_resets WHERE id=${nova.id}`;
+        return json(res, 503, { error: 'Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos ou procure o administrador do sistema.' });
+      }
+      await audit({ id: u.id, nome: u.nome }, 'SENHA_CODIGO_ENVIADO', 'auth', u.id, null);
+      return json(res, 200, { ok: true, message: MSG_RESET });
+    }
+
+    // ----- esqueci minha senha: 2) conferir o código -----
+    if (path[0] === 'auth' && path[1] === 'verificar-codigo' && req.method === 'POST') {
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 254) : '';
+      const codigo = typeof body.codigo === 'string' ? body.codigo.trim() : '';
+      if (!email || !/^\d{6}$/.test(codigo)) return json(res, 400, { error: 'Digite o código de 6 números que chegou no seu e-mail.' });
+      await garantirTabelaReset();
+      const r: any = (await sql()`SELECT r.id,r.user_id,r.code_hash,r.tentativas,(r.expires_at < now()) AS expirado
+        FROM password_resets r JOIN app_users u ON u.id=r.user_id
+        WHERE lower(u.email)=${email} AND u.ativo=true ORDER BY r.created_at DESC LIMIT 1`)[0];
+      if (!r || r.expirado) return json(res, 400, { error: 'Código inválido ou expirado. Peça um novo código.' });
+      if (r.tentativas >= RESET_TENTATIVAS) return json(res, 400, { error: 'Muitas tentativas erradas. Peça um novo código.' });
+      if (!safeEq(hashCodigo(r.user_id, codigo), r.code_hash)) {
+        await sql()`UPDATE password_resets SET tentativas=tentativas+1 WHERE id=${r.id}`;
+        const restam = RESET_TENTATIVAS - r.tentativas - 1;
+        return json(res, 400, { error: restam > 0 ? `Código incorreto. Restam ${restam} tentativa${restam === 1 ? '' : 's'}.` : 'Muitas tentativas erradas. Peça um novo código.' });
+      }
+      return json(res, 200, { ok: true, token: tokenReset(r.user_id, r.id) });
+    }
+
+    // ----- esqueci minha senha: 3) gravar a nova senha -----
+    if (path[0] === 'auth' && path[1] === 'redefinir-senha' && req.method === 'POST') {
+      const senha = typeof body.senha === 'string' ? body.senha : '';
+      if (senha.length < 12) return json(res, 400, { error: 'A senha deve ter no mínimo 12 caracteres.' });
+      if (senha.length > 200) return json(res, 400, { error: 'Senha muito longa.' });
+      const t = lerTokenReset(String(body.token || ''));
+      if (!t) return json(res, 400, { error: 'O tempo para trocar a senha acabou. Peça um novo código.' });
+      await garantirTabelaReset();
+      const db = sql();
+      // uso único: o pedido é apagado no mesmo instante em que a senha muda
+      const [atualizado, apagado]: any[] = await db.transaction([
+        db`UPDATE app_users SET senha_hash=${hash(senha)},updated_at=now() WHERE id=${t.uid} AND ativo=true AND EXISTS (SELECT 1 FROM password_resets WHERE id=${t.rid} AND user_id=${t.uid} AND expires_at > now()) RETURNING id,nome,email`,
+        db`DELETE FROM password_resets WHERE id=${t.rid} AND user_id=${t.uid} RETURNING id`,
+      ]);
+      const u: any = atualizado?.[0];
+      if (!apagado?.length || !u) return json(res, 400, { error: 'Este código já foi usado ou expirou. Peça um novo código.' });
+      await sql()`DELETE FROM password_resets WHERE user_id=${u.id}`;
+      await audit(u, 'SENHA_REDEFINIDA', 'auth', u.id, { via: 'esqueci-minha-senha' });
+      try {
+        const quando = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+        await enviarEmail(u.email, 'Sua senha foi alterada — AEE Conecta',
+          emailHtml('Senha alterada', [`Olá${primeiroNome(u.nome) ? ', ' + primeiroNome(u.nome) : ''}!`, `A senha da sua conta foi alterada em ${escHtml(quando)}.`, 'Por segurança, as sessões abertas em outros aparelhos foram encerradas.']),
+          `A senha da sua conta no AEE Conecta foi alterada em ${quando}. Se não foi você, avise o administrador do sistema.`);
+      } catch (e: any) { console.error('aviso senha alterada', e?.message); }
+      return json(res, 200, { ok: true });
     }
 
     const user: any = await getSession(req);
@@ -342,7 +473,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (atual) {
             if ((atual.papel === 'nucleo_diretor' && (papel !== 'nucleo_diretor' || !ativo)) && (await nucleoAtivosDiretores()) <= 1)
               return json(res, 400, { error: 'Não é possível rebaixar ou desativar o único Diretor do Núcleo.' });
-            if (senha) await sql()`UPDATE app_users SET nome=${nome},email=${email},cargo=${cargo},papel=${papel},escola_id=${escola_id},ativo=${ativo},senha_hash=${hash(senha)},updated_at=now() WHERE id=${id}`;
+            if (senha) {
+              const novoHash = hash(senha);
+              await sql()`UPDATE app_users SET nome=${nome},email=${email},cargo=${cargo},papel=${papel},escola_id=${escola_id},ativo=${ativo},senha_hash=${novoHash},updated_at=now() WHERE id=${id}`;
+              // trocar a senha encerra as sessões antigas; se for a própria conta, renova a sessão atual
+              if (id === user.id) res.setHeader('Set-Cookie', `dre_session=${tokenFor(id, novoHash)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800`);
+            }
             else await sql()`UPDATE app_users SET nome=${nome},email=${email},cargo=${cargo},papel=${papel},escola_id=${escola_id},ativo=${ativo},updated_at=now() WHERE id=${id}`;
           } else {
             if (!senha) return json(res, 400, { error: 'Defina uma senha com no mínimo 12 caracteres.' });
