@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { temCid } from '../lib/cid';
+import { temCid, separarCids } from '../lib/cid';
 import { turnoDoAluno, contraturno, ROTULO_TURNO_DOC } from '../lib/turno';
 import { useAppStore } from '../lib/store';
 import { AlunoComStatus, EstudoDeCaso, IndicadorAvaliacao } from '../types';
@@ -43,6 +43,12 @@ type SecaoAtiva =
   | 'apoios_saee' 
   | 'plano_atendimento' 
   | 'consideracoes';
+
+/** CIDs do aluno que não se encaixam nas opções do item 6.1 (vão para "Outros") */
+function cidsOutros(cid: unknown): string[] {
+  const conhecidos = ['F7', 'H90', 'H91', 'H54', 'G80', 'F84', 'F90', '6A02', '6A00', '6A05'];
+  return separarCids(cid).filter(c => !conhecidos.some(k => c.startsWith(k)));
+}
 
 /** Corrige o campo turno salvo com o texto repetido ("Manhã (30 estudantes (30 estudantes ...") */
 function limparTurnoRepetido(estudo: EstudoDeCaso): EstudoDeCaso {
@@ -154,6 +160,9 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         deficiencia_multipla_especifique: '',
         tea: temCid(aluno.cid, 'F84') || false,
         altas_habilidades_superdotacao: false,
+        // CIDs que não entram nas opções acima vão para "Outros"
+        outra_necessidade: cidsOutros(aluno.cid).length > 0,
+        outra_necessidade_especifique: cidsOutros(aluno.cid).length ? `CID ${cidsOutros(aluno.cid).join(', ')}` : '',
         dislexia: false,
         discalculia: false,
         disgrafia: false,
@@ -1041,7 +1050,36 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
                   />
                   <span className="font-semibold text-slate-800">Altas Habilidades / Superdotação</span>
                 </label>
+
+                <label className="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    checked={!!formData.avaliacao_inicial.outra_necessidade}
+                    onChange={(e) => setFormData(p => ({
+                      ...p,
+                      avaliacao_inicial: { ...p.avaliacao_inicial, outra_necessidade: e.target.checked }
+                    }))}
+                    className="w-4 h-4 text-sky-600 rounded"
+                  />
+                  <span className="font-semibold text-slate-800">Outros</span>
+                </label>
               </div>
+
+              {formData.avaliacao_inicial.outra_necessidade && (
+                <div className="text-xs">
+                  <label className="block text-slate-600 font-semibold mb-1">Outros — especifique (CID e/ou descrição):</label>
+                  <input
+                    type="text"
+                    value={formData.avaliacao_inicial.outra_necessidade_especifique || ''}
+                    onChange={(e) => setFormData(p => ({
+                      ...p,
+                      avaliacao_inicial: { ...p.avaliacao_inicial, outra_necessidade_especifique: e.target.value }
+                    }))}
+                    placeholder="Ex.: CID Q87.1 — síndrome rara; epilepsia (G40)"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+              )}
             </div>
 
             {/* 6.2 Transtornos de Aprendizagem */}

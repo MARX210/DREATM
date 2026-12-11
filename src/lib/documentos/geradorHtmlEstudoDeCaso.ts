@@ -453,7 +453,8 @@ export function gerarHtmlEstudoDeCaso(estudo: EstudoDeCaso): string {
             <span class="chk">${saude.surdocegueira ? 'X' : '&nbsp;'}</span> Surdocegueira<br/>
             <span class="chk">${saude.deficiencia_fisica ? 'X' : '&nbsp;'}</span> Deficiência Física<br/>
             <span class="chk">${saude.tea ? 'X' : '&nbsp;'}</span> Transtorno do Espectro Autista (TEA)<br/>
-            <span class="chk">${saude.altas_habilidades_superdotacao ? 'X' : '&nbsp;'}</span> Altas Habilidades / Superdotação
+            <span class="chk">${saude.altas_habilidades_superdotacao ? 'X' : '&nbsp;'}</span> Altas Habilidades / Superdotação<br/>
+            <span class="chk">${saude.outra_necessidade ? 'X' : '&nbsp;'}</span> Outros${saude.outra_necessidade && saude.outra_necessidade_especifique ? `: ${escapeHtml(saude.outra_necessidade_especifique)}` : ''}
           </td>
           <td>
             <span class="chk">${saude.tdah ? 'X' : '&nbsp;'}</span> TDAH<br/>

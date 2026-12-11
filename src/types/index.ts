@@ -336,6 +336,9 @@ export interface EstudoDeCaso {
     deficiencia_multipla_especifique?: string;
     tea: boolean;
     altas_habilidades_superdotacao: boolean;
+    /** Outra necessidade específica não listada */
+    outra_necessidade?: boolean;
+    outra_necessidade_especifique?: string;
 
     // 6.2 Transtornos de Aprendizagem
     dislexia: boolean;
