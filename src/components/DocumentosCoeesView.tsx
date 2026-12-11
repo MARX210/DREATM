@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAppStore } from '../lib/store';
 import { EstudoDeCasoModal } from './EstudoDeCasoModal';
+import { ConfirmarExclusao } from './ConfirmarExclusao';
 import { PEIModal } from './PEIModal';
 import { AnexosPEI } from './AnexosPEI';
 import { AlunoComStatus } from '../types';
@@ -21,11 +22,14 @@ import {
   School,
   Calendar,
   Eye,
-  BookOpen
-} from 'lucide-react';
+  BookOpen, Trash2 } from 'lucide-react';
 
 export const DocumentosCoeesView: React.FC = () => {
-  const { alunos, escolas, estudosDeCaso, peis, currentUser, ehNucleo } = useAppStore();
+  const { alunos, escolas, estudosDeCaso, peis, currentUser, ehNucleo, excluirEstudoDeCaso } = useAppStore();
+
+  // Exclusão de estudo de caso (com confirmação)
+  const [estudoParaExcluir, setEstudoParaExcluir] = useState<{ id: string; nome: string; status: string } | null>(null);
+  const [avisoExclusao, setAvisoExclusao] = useState('');
 
   const [abaAtiva, setAbaAtiva] = useState<'estudos' | 'peis' | 'orientacoes'>('estudos');
   const [busca, setBusca] = useState('');
@@ -289,6 +293,15 @@ export const DocumentosCoeesView: React.FC = () => {
                               <Eye className="w-3.5 h-3.5 text-slate-600" />
                               <span>Editar</span>
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setEstudoParaExcluir({ id: estudo.id, nome: aluno?.nome || estudo.identificacao?.nome || 'este estudante', status: estudo.status })}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition-colors border border-rose-200"
+                              aria-label={`Excluir estudo de caso de ${aluno?.nome || estudo.identificacao?.nome || 'estudante'}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Excluir</span>
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -491,17 +504,38 @@ export const DocumentosCoeesView: React.FC = () => {
         </div>
       )}
 
+      <ConfirmarExclusao
+        aberto={!!estudoParaExcluir}
+        titulo="Excluir este estudo de caso?"
+        descricao={<>O estudo de caso de <strong>{estudoParaExcluir?.nome}</strong>{estudoParaExcluir?.status === 'concluido' ? ' (já concluído)' : ''} será apagado do sistema. Depois, você pode iniciar um novo estudo para este estudante.</>}
+        onCancelar={() => setEstudoParaExcluir(null)}
+        onConfirmar={async () => {
+          if (!estudoParaExcluir) return;
+          const res = await excluirEstudoDeCaso(estudoParaExcluir.id);
+          setAvisoExclusao(res.success ? `Estudo de caso de ${estudoParaExcluir.nome} excluído.` : (res.error || 'Não foi possível excluir.'));
+          setEstudoParaExcluir(null);
+          setTimeout(() => setAvisoExclusao(''), 4000);
+        }}
+      />
+      {avisoExclusao && (
+        <div role="status" className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg max-w-[90vw]">
+          {avisoExclusao}
+        </div>
+      )}
+
       {/* Modais de Exibição / Edição / Impressão */}
-      {alunoSelecionadoEstudo && (
+      {alunoSelecionadoEstudo && modalEstudoAberto && (
         <EstudoDeCasoModal
+          key={alunoSelecionadoEstudo.id}
           aluno={alunoSelecionadoEstudo}
           isOpen={modalEstudoAberto}
           onClose={() => setModalEstudoAberto(false)}
         />
       )}
 
-      {alunoSelecionadoPEI && (
+      {alunoSelecionadoPEI && modalPEIAberto && (
         <PEIModal
+          key={alunoSelecionadoPEI.id}
           aluno={alunoSelecionadoPEI}
           isOpen={modalPEIAberto}
           onClose={() => setModalPEIAberto(false)}

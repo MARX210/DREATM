@@ -281,6 +281,8 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
       });
 
       if (res.success) {
+        // guarda o id do registro, para os próximos salvamentos atualizarem o mesmo estudo
+        if (res.id) setFormData(prev => ({ ...prev, id: res.id as string, aluno_id: aluno.id, status: statusFinal }));
         setMensagemSucesso(statusFinal === 'concluido' ? 'Estudo de Caso concluído com sucesso!' : 'Rascunho salvo com sucesso!');
         setTimeout(() => setMensagemSucesso(''), 3500);
       }
@@ -360,6 +362,11 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         </div>
 
         {/* Mensagem Flutuante de Sucesso */}
+        {!mensagemSucesso && formData.id && formData.status === 'concluido' && (
+          <div className="bg-sky-50 border-b border-sky-200 px-4 py-2 text-sky-900 text-xs shrink-0">
+            Este estudo já foi <strong>concluído</strong>. Você pode corrigir qualquer campo e tocar em <strong>Concluir</strong> de novo para atualizar. Ele fica salvo na pasta do estudante.
+          </div>
+        )}
         {mensagemSucesso && (
           <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 flex items-center justify-between text-emerald-800 text-xs font-semibold animate-in fade-in shrink-0">
             <div className="flex items-center gap-2">

@@ -636,6 +636,19 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return { success: false, error: 'Aluno não informado' };
     }
 
+    // Proteção: nunca grava o estudo de um aluno por cima do estudo de outro aluno
+    if (dados.id) {
+      const registro = estudosDeCasoState.find(e => e.id === dados.id);
+      if (registro && registro.aluno_id !== dados.aluno_id) {
+        dados = { ...dados, id: undefined };
+      }
+    }
+    // Se o aluno já tem estudo e veio sem id, atualiza o dele (não cria duplicado)
+    if (!dados.id) {
+      const doAluno = estudosDeCasoState.find(e => e.aluno_id === dados.aluno_id);
+      if (doAluno) dados = { ...dados, id: doAluno.id };
+    }
+
     if (dados.id) {
       setEstudosDeCasoState(prev => prev.map(e => e.id === dados.id ? { ...e, ...dados, updated_at: now } as EstudoDeCaso : e));
       registrarLog('ATUALIZACAO_ESTUDO_CASO', 'estudos_de_caso', dados.id, { aluno_id: dados.aluno_id });
@@ -654,18 +667,25 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       registrarLog('CRIACAO_ESTUDO_CASO', 'estudos_de_caso', novoId, { aluno_id: dados.aluno_id });
       return { success: true, id: novoId };
     }
-  }, [currentUser.id, registrarLog]);
+  }, [currentUser.id, registrarLog, estudosDeCasoState]);
 
   const excluirEstudoDeCaso = useCallback(async (id: string) => {
+    const registro = estudosDeCasoState.find(e => e.id === id);
     setEstudosDeCasoState(prev => prev.filter(e => e.id !== id));
-    registrarLog('EXCLUSAO_ESTUDO_CASO', 'estudos_de_caso', id);
+    registrarLog('EXCLUSAO_ESTUDO_CASO', 'estudos_de_caso', id, { aluno_id: registro?.aluno_id, status: registro?.status });
     return { success: true };
-  }, [registrarLog]);
+  }, [registrarLog, estudosDeCasoState]);
 
   const salvarPEI = useCallback(async (dados: Partial<PEIOfficial>) => {
     const now = new Date().toISOString();
     if (!dados.aluno_id) {
       return { success: false, error: 'Aluno não informado' };
+    }
+
+    // Proteção: nunca grava o PEI de um aluno por cima do PEI de outro aluno
+    if (dados.id) {
+      const registro = peisState.find(p => p.id === dados.id);
+      if (registro && registro.aluno_id !== dados.aluno_id) dados = { ...dados, id: undefined };
     }
 
     if (dados.id) {
@@ -687,7 +707,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       registrarLog('CRIACAO_PEI', 'peis', novoId, { aluno_id: dados.aluno_id });
       return { success: true, id: novoId };
     }
-  }, [currentUser.id, registrarLog]);
+  }, [currentUser.id, registrarLog, peisState]);
 
   const excluirPEI = useCallback(async (id: string) => {
     setPeisState(prev => prev.filter(p => p.id !== id));

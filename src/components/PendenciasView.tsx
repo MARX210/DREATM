@@ -300,7 +300,7 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({ onGerarOficioCom
       )}
 
       {alunoFicha && <AlunoModal aluno={alunoFicha} modoEdicao={false} abaInicial="atendimento" onFechar={() => setFichaId(null)} />}
-      {alunoPei && <PEIModal aluno={alunoPei} isOpen onClose={() => setPeiId(null)} />}
+      {alunoPei && <PEIModal key={alunoPei.id} aluno={alunoPei} isOpen onClose={() => setPeiId(null)} />}
     </div>
   );
 };
