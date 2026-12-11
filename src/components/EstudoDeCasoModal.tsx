@@ -44,6 +44,18 @@ type SecaoAtiva =
   | 'plano_atendimento' 
   | 'consideracoes';
 
+/** Corrige o campo turno salvo com o texto repetido ("Manhã (30 estudantes (30 estudantes ...") */
+function limparTurnoRepetido(estudo: EstudoDeCaso): EstudoDeCaso {
+  const e1 = estudo.escola_1_matricula;
+  if (!e1 || typeof e1.turno !== 'string' || !e1.turno.includes('(')) return estudo;
+  const turno = e1.turno.split('(')[0].trim();
+  const qtd = e1.turno.match(/\((\d+)\s*estudante/);
+  return {
+    ...estudo,
+    escola_1_matricula: { ...e1, turno, quantitativo_estudantes: e1.quantitativo_estudantes || (qtd ? qtd[1] : '') },
+  };
+}
+
 export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isOpen, onClose }) => {
   const { 
     obterEstudoDeCaso, 
@@ -66,7 +78,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
   // Inicializa formulário com dados existentes ou template preenchido
   const [formData, setFormData] = useState<EstudoDeCaso>(() => {
     const existente = obterEstudoDeCaso(aluno.id);
-    if (existente) return existente;
+    if (existente) return limparTurnoRepetido(existente);
 
     return {
       id: '',
@@ -112,7 +124,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         ano_etapa: aluno.serie || rotuloAnoCompleto(aluno.ciclo),
         turma: turmaAluno?.nome || '',
         turno: turnoAlunoCod ? ROTULO_TURNO_DOC[turnoAlunoCod] : '',
-        quantitativo_estudantes: 30,
+        quantitativo_estudantes: '',
       },
       escola_2_aee: {
         nome: escolaAluno?.possui_srm ? `${escolaAluno.nome} - Sala de Recursos Multifuncionais` : '',
@@ -263,7 +275,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
   useEffect(() => {
     const existente = obterEstudoDeCaso(aluno.id);
     if (existente) {
-      setFormData(existente);
+      setFormData(limparTurnoRepetido(existente));
     }
   }, [aluno.id, obterEstudoDeCaso]);
 
@@ -283,8 +295,8 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
       if (res.success) {
         // guarda o id do registro, para os próximos salvamentos atualizarem o mesmo estudo
         if (res.id) setFormData(prev => ({ ...prev, id: res.id as string, aluno_id: aluno.id, status: statusFinal }));
-        setMensagemSucesso(statusFinal === 'concluido' ? 'Estudo de Caso concluído com sucesso!' : 'Rascunho salvo com sucesso!');
-        setTimeout(() => setMensagemSucesso(''), 3500);
+        setMensagemSucesso(statusFinal === 'concluido' ? 'Estudo concluído! Agora imprima, colha as assinaturas e anexe o assinado na pasta do aluno.' : 'Rascunho salvo com sucesso!');
+        setTimeout(() => setMensagemSucesso(''), 6000);
       }
     } finally {
       setSalvando(false);
@@ -364,7 +376,7 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
         {/* Mensagem Flutuante de Sucesso */}
         {!mensagemSucesso && formData.id && formData.status === 'concluido' && (
           <div className="bg-sky-50 border-b border-sky-200 px-4 py-2 text-sky-900 text-xs shrink-0">
-            Este estudo já foi <strong>concluído</strong>. Você pode corrigir qualquer campo e tocar em <strong>Concluir</strong> de novo para atualizar. Ele fica salvo na pasta do estudante.
+            Este estudo já foi <strong>concluído</strong>. Você pode corrigir qualquer campo e tocar em <strong>Concluir</strong> de novo para atualizar. Depois de imprimir e assinar, anexe o estudo assinado na pasta do aluno.
           </div>
         )}
         {mensagemSucesso && (
@@ -809,17 +821,39 @@ export const EstudoDeCasoModal: React.FC<EstudoDeCasoModalProps> = ({ aluno, isO
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                     />
                   </div>
-                  <div>
-                    <label className="block text-slate-600 font-semibold mb-1">Turno e Quantitativo Turma:</label>
-                    <input
-                      type="text"
-                      value={`${formData.escola_1_matricula.turno} (${formData.escola_1_matricula.quantitativo_estudantes} estudantes)`}
-                      onChange={(e) => setFormData(p => ({
-                        ...p,
-                        escola_1_matricula: { ...p.escola_1_matricula, turno: e.target.value }
-                      }))}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-slate-600 font-semibold mb-1">Turno:</label>
+                      <select
+                        value={formData.escola_1_matricula.turno || ''}
+                        onChange={(e) => setFormData(p => ({
+                          ...p,
+                          escola_1_matricula: { ...p.escola_1_matricula, turno: e.target.value }
+                        }))}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                      >
+                        <option value="">Selecione</option>
+                        {Object.values(ROTULO_TURNO_DOC).map(t => <option key={t} value={t}>{t}</option>)}
+                        {formData.escola_1_matricula.turno && !Object.values(ROTULO_TURNO_DOC).includes(formData.escola_1_matricula.turno) && (
+                          <option value={formData.escola_1_matricula.turno}>{formData.escola_1_matricula.turno}</option>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-slate-600 font-semibold mb-1">Nº de alunos na turma:</label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        value={formData.escola_1_matricula.quantitativo_estudantes ?? ''}
+                        onChange={(e) => setFormData(p => ({
+                          ...p,
+                          escola_1_matricula: { ...p.escola_1_matricula, quantitativo_estudantes: e.target.value }
+                        }))}
+                        placeholder="Ex.: 30"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

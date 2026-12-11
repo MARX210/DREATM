@@ -404,7 +404,7 @@ export function gerarHtmlEstudoDeCaso(estudo: EstudoDeCaso): string {
               Direção: ${escapeHtml(e1.diretor || '-')} • Tel: ${escapeHtml(e1.telefone_escola || '-')}
             </div>
             <div style="font-size: 8pt; margin-top: 3px;">
-              <strong>Ano/Etapa:</strong> ${escapeHtml(e1.ano_etapa || '-')} | <strong>Turma:</strong> ${escapeHtml(e1.turma || '-')} | <strong>Turno:</strong> ${escapeHtml(e1.turno || '-')} | <strong>Total Alunos:</strong> ${escapeHtml(e1.quantitativo_estudantes || '-')}
+              <strong>Ano/Etapa:</strong> ${escapeHtml(e1.ano_etapa || '-')} | <strong>Turma:</strong> ${escapeHtml(e1.turma || '-')} | <strong>Turno:</strong> ${escapeHtml(String(e1.turno || '').split('(')[0].trim() || '-')} | <strong>Total Alunos:</strong> ${escapeHtml(e1.quantitativo_estudantes || '-')}
             </div>
           </td>
           <td colspan="2">

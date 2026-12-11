@@ -10,9 +10,6 @@ import { AlunoSchema, CidValidator } from '../lib/validators';
 import { imprimirHtml } from '../lib/documentos/imprimirDocumento';
 import { gerarHtmlPEI } from '../lib/documentos/geradorHtmlPEI';
 import { PEIModal } from './PEIModal';
-import { EstudoDeCasoModal } from './EstudoDeCasoModal';
-import { ConfirmarExclusao } from './ConfirmarExclusao';
-import { gerarHtmlEstudoDeCaso } from '../lib/documentos/geradorHtmlEstudoDeCaso';
 import { AnexosPEI } from './AnexosPEI';
 import { OPCOES_ANO } from '../lib/anoEnsino';
 import { formatarNumeroOficio, remetenteDoOficio } from '../lib/oficio/gerador';
@@ -54,8 +51,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     turmas, 
     profissionais, 
     obterPEI, 
-    obterEstudoDeCaso,
-    excluirEstudoDeCaso,
     documentos, 
     oficios, 
     salvarAluno, 
@@ -104,11 +99,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
   // PEI do Aluno
   const peiDoAluno = aluno ? obterPEI(aluno.id) : undefined;
   const [peiAberto, setPeiAberto] = useState(false);
-
-  // Estudo de Caso preenchido no sistema (fica na pasta do aluno)
-  const estudoDoAluno = aluno ? obterEstudoDeCaso(aluno.id) : undefined;
-  const [estudoAberto, setEstudoAberto] = useState(false);
-  const [confirmarExcluirEstudo, setConfirmarExcluirEstudo] = useState(false);
 
   // Documentos do Aluno
   const docsDoAluno = documentos.filter(d => d.aluno_id === aluno?.id);
@@ -655,63 +645,6 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
           {/* ================= ABA 3: LAUDO / ESTUDO DE CASO (DOCUMENTOS) ================= */}
           {abaAtiva === 'documentos' && aluno && (
             <div className="space-y-5">
-              {/* Estudo de Caso preenchido no sistema */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">Estudo de Caso (preenchido no sistema)</h3>
-                  {estudoDoAluno && (
-                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      estudoDoAluno.status === 'concluido' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                    }`}>
-                      {estudoDoAluno.status === 'concluido' ? 'Concluído' : 'Rascunho'}
-                    </span>
-                  )}
-                </div>
-                <p className="text-slate-600">
-                  {estudoDoAluno
-                    ? `Preenchido em ${(estudoDoAluno.data_preenchimento || '').split('-').reverse().join('/')}. Fica guardado aqui na pasta do estudante — não precisa imprimir para arquivar. Imprima só se precisar do papel assinado.`
-                    : 'Este estudante ainda não tem estudo de caso preenchido no sistema.'}
-                </p>
-                <div className="grid grid-cols-1 sm:flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEstudoAberto(true)}
-                    className="min-h-11 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold"
-                  >
-                    {estudoDoAluno ? 'Abrir / corrigir estudo de caso' : 'Preencher estudo de caso'}
-                  </button>
-                  {estudoDoAluno && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => imprimirHtml(gerarHtmlEstudoDeCaso(estudoDoAluno), `Estudo_de_Caso_${aluno.nome.replace(/\s+/g, '_')}`)}
-                        className="min-h-11 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold flex items-center justify-center gap-1.5"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        Imprimir / Baixar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmarExcluirEstudo(true)}
-                        className="min-h-11 px-4 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-semibold"
-                      >
-                        Excluir
-                      </button>
-                    </>
-                  )}
-                </div>
-                {estudoAberto && <EstudoDeCasoModal key={aluno.id} aluno={aluno} isOpen onClose={() => setEstudoAberto(false)} />}
-                <ConfirmarExclusao
-                  aberto={confirmarExcluirEstudo}
-                  titulo="Excluir este estudo de caso?"
-                  descricao={<>O estudo de caso de <strong>{aluno.nome}</strong>{estudoDoAluno?.status === 'concluido' ? ' (já concluído)' : ''} será apagado do sistema. Depois, você pode preencher um novo.</>}
-                  onCancelar={() => setConfirmarExcluirEstudo(false)}
-                  onConfirmar={async () => {
-                    if (estudoDoAluno) await excluirEstudoDeCaso(estudoDoAluno.id);
-                    setConfirmarExcluirEstudo(false);
-                  }}
-                />
-              </div>
 
               {/* Painel de Upload */}
               <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 text-center space-y-3">
@@ -722,6 +655,9 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                   <h4 className="text-xs font-bold text-slate-900">
                     Anexar Laudo, Estudo de Caso, PAEE ou PEI (PDF, Word e outros formatos — até 4 MB)
                   </h4>
+                  <p className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1.5 my-1.5">
+                    <strong>Estudo de caso assinado:</strong> depois de imprimir e colher as assinaturas, tire foto ou escaneie e anexe aqui escolhendo o tipo “Estudo de Caso”.
+                  </p>
                   <p className="text-[11px] text-slate-500">
                     Armazenamento privado: só usuários autorizados da escola e do Núcleo abrem os arquivos. Formatos aceitos: {DESCRICAO_FORMATOS}. Até 4 MB; fotos são reduzidas automaticamente.
                   </p>

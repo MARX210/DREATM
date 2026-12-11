@@ -158,6 +158,15 @@ export const DocumentosCoeesView: React.FC = () => {
       {/* ABA 1: ESTUDOS DE CASO */}
       {abaAtiva === 'estudos' && (
         <div className="space-y-4">
+          {/* Como funciona o estudo de caso */}
+          <ol className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-950 space-y-1.5 list-none">
+            <li className="font-bold text-sm text-amber-900">Como fazer o estudo de caso</li>
+            <li><strong>1.</strong> Escolha o estudante e preencha o estudo aqui no painel.</li>
+            <li><strong>2.</strong> Toque em <strong>Imprimir / Baixar</strong> e colha as assinaturas.</li>
+            <li><strong>3.</strong> O professor anexa o estudo assinado (foto ou arquivo escaneado) na pasta do aluno: <strong>Alunos → abrir o aluno → aba Laudo / Estudo de Caso</strong>.</li>
+            <li className="text-amber-800">Errou? Toque em <strong>Editar</strong> para corrigir, ou em <strong>Excluir</strong> para apagar e fazer de novo.</li>
+          </ol>
+
           {/* Barra de Filtro e Criação */}
           <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
             <div className="relative w-full sm:w-80">
