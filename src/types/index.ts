@@ -265,6 +265,8 @@ export interface Oficio {
   resposta_resumo?: string;
   created_at: string;
   alunos_ids?: string[];
+  /** Quantos estudantes egressos foram retirados deste ofício (LGPD) */
+  egressos_removidos?: number;
 }
 
 export interface OficioAluno {

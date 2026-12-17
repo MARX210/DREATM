@@ -3,7 +3,7 @@ import { useAppStore } from '../lib/store';
 import { Aluno, DestinoRematricula } from '../types';
 import { rotuloAno } from '../lib/anoEnsino';
 import { OPCOES_TURNO } from '../lib/turno';
-import { gerarPdfDossie, baixarAnexo, montarZip, nomePastaAluno } from '../lib/documentos/dossieEgresso';
+import { gerarPdfsDossie, baixarAnexo, montarZip, nomePastaAluno } from '../lib/documentos/dossieEgresso';
 import { baixarBlob } from '../lib/documentos/exportarDocumento';
 import {
   ArrowRight, CheckCircle2, Download, Info, AlertTriangle, Undo2, ChevronDown, ChevronUp, X, Loader2, ShieldCheck, Trash2, RotateCcw,
@@ -67,15 +67,19 @@ const Folha: React.FC<{ titulo: string; onFechar: () => void; children: React.Re
 
 // ---------------------------------------------------------------- dossiê (PDF + anexos)
 function useDossie() {
-  const { estudosDeCaso, peis, documentos, escolas, todasEscolas, turmas, profissionais, carregarCompleto } = useAppStore();
+  const { estudosDeCaso, peis, documentos, oficios, escolas, todasEscolas, turmas, profissionais, carregarCompleto } = useAppStore();
   return async (a: Aluno) => {
     const est = estudosDeCaso.find(e => e.aluno_id === a.id);
     const estudo = est ? await carregarCompleto('estudos_de_caso', est.id) : null;
     const peisAluno = await Promise.all(peis.filter(p => p.aluno_id === a.id).map(p => carregarCompleto('peis', p.id)));
     const anexosDoc = documentos.filter(d => d.aluno_id === a.id);
-    const escola = [...todasEscolas, ...escolas].find(e => e.id === a.escola_id);
-    const pdf = await gerarPdfDossie({
-      aluno: a, estudo, peis: peisAluno,
+    const todas = [...todasEscolas, ...escolas];
+    const escola = todas.find(e => e.id === a.escola_id);
+    const oficiosAluno = oficios.filter(o => o.alunos_ids?.includes(a.id)).map(o => ({
+      oficio: o, escola: o.escola_id ? todas.find(e => e.id === o.escola_id) : null, outros: (o.alunos_ids?.length || 1) - 1,
+    }));
+    const pdfs = await gerarPdfsDossie({
+      aluno: a, estudo, peis: peisAluno, oficios: oficiosAluno,
       ctx: {
         escolaNome: escola?.nome || '', anexos: anexosDoc,
         turmaNome: turmas.find(t => t.id === a.turma_id)?.nome,
@@ -88,7 +92,7 @@ function useDossie() {
       try { anexos.push({ nome: d.file_name || d.titulo, blob: await baixarAnexo(d.id) }); }
       catch { falhas.push(`${d.titulo} (${d.file_name || 'arquivo'})`); }
     }
-    return { aluno: a, pdf, anexos, falhas };
+    return { aluno: a, pdfs, anexos, falhas };
   };
 }
 
@@ -102,11 +106,7 @@ function useDownloads(onToast: (m: string) => void) {
     try {
       const itens = [];
       for (let i = 0; i < lista.length; i++) { itens.push(await gerar(lista[i])); setProgresso({ feito: i + 1, total: lista.length }); }
-      if (itens.length === 1 && !itens[0].anexos.length && !itens[0].falhas.length) {
-        baixarBlob(itens[0].pdf, `Dossie_${nomePastaAluno(itens[0].aluno)}.pdf`);
-      } else {
-        baixarBlob(await montarZip(itens), `${nomeZip}.zip`);
-      }
+      baixarBlob(await montarZip(itens), `${nomeZip}.zip`);
       const r = await registrarDownloadEgressos(lista.map(a => a.id), tipo);
       const falhas = itens.reduce((n, it) => n + it.falhas.length, 0);
       onToast(r.success
@@ -412,7 +412,7 @@ const TelaEgressos: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) =
               className="w-full min-h-12 font-bold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 inline-flex items-center justify-center gap-2" style={{ borderRadius: 'calc(1.25rem - 1rem + 0.5rem)' }}>
               <Download className="w-5 h-5" />Baixar todos (ZIP com {concluintes.length} dossiê{concluintes.length > 1 ? 's' : ''})
             </button>
-            <p className="text-xs text-slate-500 mt-2">Cada dossiê tem um PDF com a ficha do aluno, o estudo de caso e os PEIs, mais os anexos originais (laudos, documentos assinados).</p>
+            <p className="text-xs text-slate-500 mt-2">Cada aluno ganha uma pasta com um PDF para cada documento (ficha, estudo de caso, PEIs e ofícios em que aparece) e os anexos originais (laudos, documentos assinados).</p>
           </div>
           {concluintes.map(a => (
             <div key={a.id} className="cartao bg-white border border-slate-200 flex items-center gap-3">

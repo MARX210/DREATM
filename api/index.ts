@@ -283,6 +283,25 @@ const aplicarRematriculas = async (anoAtual: number, prazoEgressos: string) => {
 /** Apaga de vez alunos egressos com tudo o que é deles (estudos, PEIs, anexos) e tira o nome do log. */
 const apagarEgressos = async (ids: string[], motivo: string) => {
   if (!ids.length) return;
+  // ofícios: o documento continua (numeração e outros alunos), mas sem a ligação nem o nome do egresso
+  const nomes: any[] = await sql()`SELECT id, data->>'nome' AS nome FROM app_records WHERE module='alunos' AND id = ANY(${ids}::text[])`;
+  const ofs: any[] = await sql()`SELECT id,data FROM app_records WHERE module='oficios' AND (data->'alunos_ids') ?| ${ids}::text[]`;
+  if (ofs.length) {
+    const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const itens = ofs.map(r => {
+      const lista: string[] = Array.isArray(r.data?.alunos_ids) ? r.data.alunos_ids.map(String) : [];
+      const saem = lista.filter(x => ids.includes(x));
+      let corpo = String(r.data?.corpo || '');
+      for (const n of nomes) {
+        const nome = String(n.nome || '').trim();
+        if (saem.includes(n.id) && nome.length >= 3) corpo = corpo.replace(new RegExp(escRe(nome), 'gi'), 'estudante egresso (dados removidos)');
+      }
+      return { id: r.id, data: { ...r.data, corpo, alunos_ids: lista.filter(x => !ids.includes(x)), egressos_removidos: (Number(r.data?.egressos_removidos) || 0) + saem.length } };
+    });
+    await sql()`UPDATE app_records a SET data=x.data, updated_at=now()
+      FROM jsonb_to_recordset(${JSON.stringify(itens)}::jsonb) AS x(id text, data jsonb)
+      WHERE a.module='oficios' AND a.id=x.id`;
+  }
   const docs: any[] = await sql()`SELECT escola_id,data FROM app_records WHERE module='documentos' AND data->>'aluno_id' = ANY(${ids}::text[])`;
   const paths = docs.map(r => String(r.data?.storage_path || '')).filter((sp, i) => sp.startsWith(`alunos/${docs[i].escola_id}/`) && !sp.includes('..'));
   try { if (paths.length) await del(paths, { token: blobToken() }); } catch (e: any) { console.error('del blob egressos', e?.message); }

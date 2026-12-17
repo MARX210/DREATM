@@ -1,12 +1,13 @@
 /**
- * Dossiê do egresso: um PDF por aluno (ficha + estudo de caso + PEIs) e um ZIP com os anexos originais.
+ * Dossiê do egresso: um PDF para cada documento (ficha, estudo de caso, PEIs, ofícios) e os anexos originais, num ZIP.
  * Tudo é montado no navegador (o servidor só entrega os dados e os arquivos), então não esbarra no
  * limite de 4,5 MB das funções da Vercel.
  */
 import JSZip from 'jszip';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import { Aluno, EstudoDeCaso, PEIOfficial, DocumentoAluno } from '../../types';
+import { Aluno, EstudoDeCaso, PEIOfficial, DocumentoAluno, Oficio, Escola } from '../../types';
+import { gerarHtmlOficio } from '../oficio/htmlOficio';
 import { gerarHtmlEstudoDeCaso } from './geradorHtmlEstudoDeCaso';
 import { gerarHtmlPEI } from './geradorHtmlPEI';
 import { rotuloAno } from '../anoEnsino';
@@ -57,7 +58,7 @@ li{margin:2px 0}.rod{margin-top:24px;font-size:8pt;color:#666}
 <h2>Ficha do estudante</h2>
 <table>${linhas.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
 <h2>Anexos guardados no sistema</h2>
-${ctx.anexos.length ? `<ul>${ctx.anexos.map(d => `<li>${esc(d.titulo)} (${esc(d.file_name || 'sem arquivo')})</li>`).join('')}</ul><p>Os arquivos originais vão na mesma pasta deste PDF, dentro do ZIP.</p>` : '<p>Nenhum anexo.</p>'}
+${ctx.anexos.length ? `<ul>${ctx.anexos.map(d => `<li>${esc(d.titulo)} (${esc(d.file_name || 'sem arquivo')})</li>`).join('')}</ul><p>Os arquivos originais vão na pasta "anexos", junto com este PDF, dentro do ZIP.</p>` : '<p>Nenhum anexo.</p>'}
 <p class="rod">Documento com dados pessoais sensíveis (LGPD). Guarde em local seguro e com acesso restrito.</p>
 </body></html>`;
 }
@@ -107,17 +108,29 @@ export interface PartesDossie {
   ctx: ContextoFicha;
   estudo?: EstudoDeCaso | null;
   peis: PEIOfficial[];
+  /** ofícios em que o aluno aparece (a cópia leva só a linha dele) */
+  oficios: { oficio: Oficio; escola?: Escola | null; outros: number }[];
 }
 
-/** PDF único do aluno: ficha, estudo de caso e PEIs (do mais antigo ao mais novo). */
-export async function gerarPdfDossie(p: PartesDossie): Promise<Blob> {
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  await adicionarAoPdf(pdf, gerarHtmlFicha(p.aluno, p.ctx), true);
-  if (p.estudo) await adicionarAoPdf(pdf, gerarHtmlEstudoDeCaso(p.estudo), false);
-  for (const pei of [...p.peis].sort((a, b) => Number(a.ano_letivo) - Number(b.ano_letivo))) {
-    await adicionarAoPdf(pdf, gerarHtmlPEI(pei), false);
+const novoPdf = () => new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+
+/** Um PDF para cada documento do aluno: ficha, estudo de caso, cada PEI e cada ofício. */
+export async function gerarPdfsDossie(p: PartesDossie): Promise<{ nome: string; blob: Blob }[]> {
+  const saida: { nome: string; blob: Blob }[] = [];
+  const um = async (nome: string, html: string) => { const pdf = novoPdf(); await adicionarAoPdf(pdf, html, true); saida.push({ nome, blob: pdf.output('blob') }); };
+  await um('01_Ficha_do_aluno.pdf', gerarHtmlFicha(p.aluno, p.ctx));
+  if (p.estudo) await um('02_Estudo_de_Caso.pdf', gerarHtmlEstudoDeCaso(p.estudo));
+  const peis = [...p.peis].sort((a, b) => Number(a.ano_letivo) - Number(b.ano_letivo));
+  const vistos = new Map<string, number>();
+  for (const pei of peis) {
+    const base = `03_PEI_${pei.ano_letivo || 'sem_ano'}`; const n = (vistos.get(base) || 0) + 1; vistos.set(base, n);
+    await um(`${base}${n > 1 ? `_${n}` : ''}.pdf`, gerarHtmlPEI(pei));
   }
-  return pdf.output('blob');
+  const linha = { codigo: p.aluno.codigo, nome: p.aluno.nome, escola_nome: p.ctx.escolaNome, cid: p.aluno.cid, numero_processo: p.aluno.numero_processo };
+  for (const o of [...p.oficios].sort((a, b) => a.oficio.ano - b.oficio.ano || a.oficio.numero - b.oficio.numero)) {
+    await um(`04_Oficio_${String(o.oficio.numero).padStart(3, '0')}-${o.oficio.ano}.pdf`, gerarHtmlOficio(o.oficio, [linha], o.escola, o.outros));
+  }
+  return saida;
 }
 
 /** Busca o arquivo original de um anexo (com a sessão do usuário). */
@@ -129,12 +142,12 @@ export async function baixarAnexo(docId: string): Promise<Blob> {
 
 export const nomePastaAluno = (a: Aluno) => nomeArquivoSeguro(`${a.nome}_${a.codigo}`);
 
-/** ZIP com uma pasta por aluno: o PDF do dossiê + os anexos originais. */
-export async function montarZip(itens: { aluno: Aluno; pdf: Blob; anexos: { nome: string; blob: Blob }[]; falhas: string[] }[]): Promise<Blob> {
+/** ZIP com uma pasta por aluno: os PDFs (um por documento) + os anexos originais. */
+export async function montarZip(itens: { aluno: Aluno; pdfs: { nome: string; blob: Blob }[]; anexos: { nome: string; blob: Blob }[]; falhas: string[] }[]): Promise<Blob> {
   const zip = new JSZip();
   for (const it of itens) {
     const pasta = zip.folder(nomePastaAluno(it.aluno))!;
-    pasta.file(`Dossie_${nomePastaAluno(it.aluno)}.pdf`, it.pdf);
+    for (const d of it.pdfs) pasta.file(d.nome, d.blob);
     const usados = new Set<string>();
     for (const an of it.anexos) {
       let nome = nomeArquivoSeguro(an.nome) || 'anexo';
