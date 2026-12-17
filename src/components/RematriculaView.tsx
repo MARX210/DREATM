@@ -4,7 +4,7 @@ import { Aluno, DestinoRematricula } from '../types';
 import { rotuloAno } from '../lib/anoEnsino';
 import { OPCOES_TURNO } from '../lib/turno';
 import { gerarPdfsDossie, baixarAnexo, montarZip, nomePastaAluno } from '../lib/documentos/dossieEgresso';
-import { baixarBlob } from '../lib/documentos/exportarDocumento';
+import { baixarBlob, nomeArquivoSeguro } from '../lib/documentos/exportarDocumento';
 import {
   ArrowRight, CheckCircle2, Download, Info, AlertTriangle, Undo2, ChevronDown, ChevronUp, X, Loader2, ShieldCheck, Trash2, RotateCcw,
 } from 'lucide-react';
@@ -139,18 +139,20 @@ export const RematriculaView: React.FC<{ abaInicial?: 'rem' | 'eg' }> = ({ abaIn
 
   return (
     <div className="w-full max-w-3xl mx-auto space-y-4 pb-32">
-      {ehNucleo ? <PainelNucleo onToast={mostrar} /> : (
+      {(
         <>
           {!ehProfessor && (
             <div className="flex gap-1.5 bg-white border border-slate-200 p-1.5" style={{ borderRadius: '1.25rem' }} role="tablist">
-              {([['rem', 'Rematrícula'], ['eg', 'Egressos']] as const).map(([k, t]) => (
+              {([['rem', ehNucleo ? 'Painel' : 'Rematrícula'], ['eg', 'Egressos']] as const).map(([k, t]) => (
                 <button key={k} role="tab" aria-selected={aba === k} type="button" onClick={() => setAba(k)}
                   className={`flex-1 min-h-11 font-bold text-sm ${aba === k ? 'bg-sky-50 text-sky-700' : 'text-slate-500'}`}
                   style={{ borderRadius: 'calc(1.25rem - 0.375rem)' }}>{t}</button>
               ))}
             </div>
           )}
-          {aba === 'rem' || ehProfessor ? <TelaRematricula onToast={mostrar} irParaEgressos={() => setAba('eg')} /> : <TelaEgressos onToast={mostrar} />}
+          {aba === 'eg' && !ehProfessor ? <TelaEgressos onToast={mostrar} />
+            : ehNucleo ? <PainelNucleo onToast={mostrar} irParaEgressos={() => setAba('eg')} />
+            : <TelaRematricula onToast={mostrar} irParaEgressos={() => setAba('eg')} />}
         </>
       )}
       {toast && (
@@ -361,17 +363,65 @@ const TelaRematricula: React.FC<{ onToast: (m: string) => void; irParaEgressos: 
 };
 
 // ---------------------------------------------------------------- Egressos (secretaria/direção)
+const ehConcluinte = (a: Aluno) => Boolean((a.egresso && !a.egresso.lixeira_desde) || (a.ativo && a.rematricula?.destino === 'concluiu' && !a.rematricula.aplicada));
+
 const TelaEgressos: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) => {
-  const { alunosEscopoTodos, anoLetivo, confirmacoesEgressos, confirmarDownloadEgressos, minhaEscolaId, currentUser } = useAppStore();
+  const { ehNucleo, alunosEscopoTodos, minhaEscolaId, todasEscolas, confirmacoesEgressos, anoLetivo } = useAppStore();
   const { baixar, progresso } = useDownloads(onToast);
+  const relevantes = alunosEscopoTodos.filter(a => ehConcluinte(a) || a.egresso?.lixeira_desde);
+  const anos = [...new Set(relevantes.map(anoConclusaoDe).filter((x): x is number => x !== null))];
+  const anoTitulo = anos.length ? Math.max(...anos) : anoLetivo.atual;
+  const escolasComEgressos = ehNucleo
+    ? todasEscolas.filter(e => relevantes.some(a => a.escola_id === e.id))
+    : [];
+  const confirmadaEscola = (id: string) => {
+    const conc = relevantes.filter(a => a.escola_id === id && ehConcluinte(a));
+    const ys = [...new Set(conc.map(anoConclusaoDe).filter((x): x is number => x !== null))];
+    return ys.length > 0 && ys.every(y => confirmacoesEgressos.some(c => c.escola_id === id && c.ano_conclusao === y));
+  };
+  return (
+    <>
+      <div>
+        <h1 className="text-2xl font-black text-slate-900 leading-tight">Egressos {anoTitulo}{ehNucleo ? ' — regional' : ''}</h1>
+        <p className="text-sm text-slate-600">Concluíram o Ensino Médio. Guarde os documentos antes que os dados saiam do sistema.{ehNucleo && ' O Núcleo pode baixar e confirmar no lugar de qualquer escola.'}</p>
+      </div>
+      <BarraProgresso p={progresso} />
+      {!ehNucleo && <EgressosDaEscola escolaId={minhaEscolaId || ''} onToast={onToast} baixar={baixar} progresso={!!progresso} />}
+      {ehNucleo && escolasComEgressos.length === 0 && (
+        <div className="cartao bg-white border border-slate-200 text-sm text-slate-600">Nenhuma escola tem concluintes ainda. Eles aparecem aqui quando a escola marca alunos do 3º ano como <b>Concluiu</b> na rematrícula.</div>
+      )}
+      {ehNucleo && escolasComEgressos.map(e => {
+        const n = relevantes.filter(a => a.escola_id === e.id).length;
+        const lix = relevantes.some(a => a.escola_id === e.id && a.egresso?.lixeira_desde);
+        const ok = confirmadaEscola(e.id);
+        return (
+          <details key={e.id} className="cartao bg-white border border-slate-200 group" open={escolasComEgressos.length === 1}>
+            <summary className="flex items-center gap-2 cursor-pointer list-none min-h-11">
+              <ChevronDown className="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180 flex-none" />
+              <span className="font-black text-slate-900 flex-1 min-w-0">{e.nome}</span>
+              <Pill cor={lix ? COR.transferido : ok ? COR.sobe : COR.aguardando}>{lix ? 'na lixeira' : ok ? 'confirmado' : `${n} pendente(s)`}</Pill>
+            </summary>
+            <div className="space-y-3 mt-3">
+              <EgressosDaEscola escolaId={e.id} onToast={onToast} baixar={baixar} progresso={!!progresso} />
+            </div>
+          </details>
+        );
+      })}
+    </>
+  );
+};
+
+const EgressosDaEscola: React.FC<{ escolaId: string; onToast: (m: string) => void; baixar: (l: Aluno[], t: 'dossie' | '2via', n: string) => Promise<void>; progresso: boolean }> = ({ escolaId, onToast, baixar, progresso }) => {
+  const { ehNucleo, alunosEscopoTodos, anoLetivo, confirmacoesEgressos, confirmarDownloadEgressos, currentUser, todasEscolas } = useAppStore();
   const [marcado, setMarcado] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
 
-  const concluintes = alunosEscopoTodos.filter(a => (a.egresso && !a.egresso.lixeira_desde) || (a.ativo && a.rematricula?.destino === 'concluiu' && !a.rematricula.aplicada));
-  const lixeira = alunosEscopoTodos.filter(a => a.egresso?.lixeira_desde);
+  const daEscola = alunosEscopoTodos.filter(a => a.escola_id === escolaId);
+  const concluintes = daEscola.filter(ehConcluinte);
+  const lixeira = daEscola.filter(a => a.egresso?.lixeira_desde);
   const anos = [...new Set(concluintes.map(anoConclusaoDe).filter((x): x is number => x !== null))];
-  const confirmado = anos.length > 0 && anos.every(y => confirmacoesEgressos.some(c => c.escola_id === minhaEscolaId && c.ano_conclusao === y));
-  const conf = confirmacoesEgressos.find(c => c.escola_id === minhaEscolaId && anos.includes(c.ano_conclusao));
+  const confirmado = anos.length > 0 && anos.every(y => confirmacoesEgressos.some(c => c.escola_id === escolaId && c.ano_conclusao === y));
+  const conf = confirmacoesEgressos.find(c => c.escola_id === escolaId && anos.includes(c.ano_conclusao));
   const prazo = anoLetivo.prazo_egressos; const faltam = diasEntre(anoLetivo.hoje, prazo);
   const baixados = concluintes.filter(a => a.egresso_download?.dossie || a.egresso_download?.['2via']).length;
   const todosBaixados = concluintes.length > 0 && baixados === concluintes.length;
@@ -379,18 +429,12 @@ const TelaEgressos: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) =
 
   const confirmar = async () => {
     setConfirmando(true);
-    for (const y of anos) { const r = await confirmarDownloadEgressos(y); if (!r.success) { setConfirmando(false); onToast(r.error || 'Não foi possível confirmar.'); return; } }
+    for (const y of anos) { const r = await confirmarDownloadEgressos(y, ehNucleo ? escolaId : undefined); if (!r.success) { setConfirmando(false); onToast(r.error || 'Não foi possível confirmar.'); return; } }
     setConfirmando(false); onToast('Download confirmado. O aviso diário some.');
   };
 
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-black text-slate-900 leading-tight">Egressos {anoTitulo}</h1>
-        <p className="text-sm text-slate-600">Concluíram o Ensino Médio. Guarde os documentos antes que os dados saiam do sistema.</p>
-      </div>
-      <BarraProgresso p={progresso} />
-
       {concluintes.length === 0 && lixeira.length === 0 && (
         <div className="cartao bg-white border border-slate-200 text-sm text-slate-600">Ninguém aqui ainda. Na aba Rematrícula, marque os alunos do 3º ano como <b>Concluiu</b> e confirme: eles aparecem aqui.</div>
       )}
@@ -401,14 +445,14 @@ const TelaEgressos: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) =
         </Aviso>
       ) : (
         <Aviso tipo={faltam <= 7 ? 'erro' : 'warn'} titulo={`Prazo: ${dataBR(prazo)} — ${faltam > 0 ? `faltam ${faltam} dia(s)` : 'é hoje'}`}>
-          Este aviso aparece todo dia para a secretaria e a direção até o download ser confirmado. Se ninguém confirmar, os dados vão para a lixeira por {anoLetivo.dias_lixeira} dias e depois são apagados de vez.
+          Este aviso aparece todo dia para a secretaria, a direção e o Núcleo até o download ser confirmado. Se ninguém confirmar, os dados vão para a lixeira por {anoLetivo.dias_lixeira} dias e depois são apagados de vez.
         </Aviso>
       ))}
 
       {concluintes.length > 0 && (
         <>
           <div className="cartao bg-white border border-slate-200">
-            <button type="button" disabled={!!progresso} onClick={() => baixar(concluintes, 'dossie', `Egressos_${anoTitulo}`)}
+            <button type="button" disabled={progresso} onClick={() => baixar(concluintes, 'dossie', `Egressos_${anoTitulo}_${nomeArquivoSeguro(todasEscolas.find(e => e.id === escolaId)?.nome || 'escola')}`)}
               className="w-full min-h-12 font-bold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 inline-flex items-center justify-center gap-2" style={{ borderRadius: 'calc(1.25rem - 1rem + 0.5rem)' }}>
               <Download className="w-5 h-5" />Baixar todos (ZIP com {concluintes.length} dossiê{concluintes.length > 1 ? 's' : ''})
             </button>
@@ -418,9 +462,9 @@ const TelaEgressos: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) =
             <div key={a.id} className="cartao bg-white border border-slate-200 flex items-center gap-3">
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-slate-900">{a.nome}</div>
-                <div className="text-xs text-slate-500">Concluiu em {anoConclusaoDe(a)} · {a.egresso_download?.dossie ? <span className="text-emerald-700 font-semibold">dossiê baixado em {dataBR(a.egresso_download.dossie)}</span> : 'dossiê ainda não baixado'}</div>
+                <div className="text-xs text-slate-500">Concluiu em {anoConclusaoDe(a)} · {a.egresso_download?.dossie ? <span className="text-emerald-700 font-semibold">dossiê baixado em {dataBR(a.egresso_download.dossie)}{a.egresso_download.por ? ` por ${a.egresso_download.por}` : ''}</span> : 'dossiê ainda não baixado'}</div>
               </div>
-              <button type="button" disabled={!!progresso} onClick={() => baixar([a], 'dossie', `Dossie_${nomePastaAluno(a)}`)} className="pill pill-lg border border-slate-200 font-bold text-slate-700 bg-white disabled:opacity-50">
+              <button type="button" disabled={progresso} onClick={() => baixar([a], 'dossie', `Dossie_${nomePastaAluno(a)}`)} className="pill pill-lg border border-slate-200 font-bold text-slate-700 bg-white disabled:opacity-50">
                 <Download className="pill-icone" />Dossiê
               </button>
             </div>
@@ -429,7 +473,7 @@ const TelaEgressos: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) =
             <div className="cartao bg-white border border-slate-200">
               <label className="flex gap-3 items-start text-sm">
                 <input type="checkbox" className="w-6 h-6 accent-sky-600 flex-none" disabled={!todosBaixados} checked={marcado} onChange={e => setMarcado(e.target.checked)} />
-                <span><b>Confirmo que baixei e guardei os documentos de todos os egressos.</b><br />
+                <span><b>Confirmo que baixei e guardei os documentos de todos os egressos{ehNucleo ? ' desta escola' : ''}.</b><br />
                   <span className="text-slate-500">{todosBaixados ? 'Ao confirmar, o aviso diário some.' : `Faltam ${concluintes.length - baixados} dossiê(s) para liberar esta confirmação.`}</span></span>
               </label>
               <button type="button" disabled={!todosBaixados || !marcado || confirmando} onClick={confirmar}
@@ -442,7 +486,7 @@ const TelaEgressos: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) =
         </>
       )}
 
-      {lixeira.length > 0 && <Lixeira alunos={lixeira} onToast={onToast} baixar={baixar} progresso={!!progresso} />}
+      {lixeira.length > 0 && <Lixeira alunos={lixeira} onToast={onToast} baixar={baixar} progresso={progresso} />}
     </>
   );
 };
@@ -473,7 +517,7 @@ const Lixeira: React.FC<{ alunos: Aluno[]; onToast: (m: string) => void; baixar:
         <div className="font-black text-slate-900 flex items-center gap-2"><Trash2 className="w-5 h-5 text-red-600" />Lixeira de egressos</div>
         <p className="text-sm text-slate-600">{ehNucleo ? 'Escolas que não confirmaram o download até o prazo.' : 'O prazo passou sem a confirmação do download.'} Os dados ficam aqui por {anoLetivo.dias_lixeira} dias (até {dataBR(fim)}); depois são apagados de vez. Até lá, dá para baixar a 2ª via.</p>
       </div>
-      {!ehNucleo && (
+      {(
         <button type="button" disabled={progresso} onClick={() => baixar(alunos, '2via', `Egressos_2a_via`)} className="w-full min-h-12 font-bold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 inline-flex items-center justify-center gap-2" style={{ borderRadius: '0.75rem' }}>
           <Download className="w-5 h-5" />Baixar 2ª via de todos (ZIP)
         </button>
@@ -510,7 +554,7 @@ const Lixeira: React.FC<{ alunos: Aluno[]; onToast: (m: string) => void; baixar:
 };
 
 // ---------------------------------------------------------------- Painel do Núcleo
-const PainelNucleo: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) => {
+const PainelNucleo: React.FC<{ onToast: (m: string) => void; irParaEgressos: () => void }> = ({ onToast, irParaEgressos }) => {
   const { todasEscolas, alunosEscopoTodos, anoLetivo, confirmacoesEgressos, salvarDatasAnoLetivo } = useAppStore();
   const { baixar, progresso } = useDownloads(onToast);
   const [virada, setVirada] = useState(anoLetivo.virada); const [prazo, setPrazo] = useState(anoLetivo.prazo_egressos);
@@ -584,8 +628,14 @@ const PainelNucleo: React.FC<{ onToast: (m: string) => void }> = ({ onToast }) =
         <button type="button" onClick={() => salvar(false)} disabled={salvando || (virada === anoLetivo.virada && prazo === anoLetivo.prazo_egressos)} className="w-full sm:w-auto min-h-12 px-6 mt-3 font-bold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-40" style={{ borderRadius: '0.75rem' }}>{salvando ? 'Salvando…' : 'Salvar datas'}</button>
       </div>
 
-      {lixeira.length > 0 ? <Lixeira alunos={lixeira} onToast={onToast} baixar={baixar} progresso={!!progresso} />
-        : <div className="cartao bg-white border border-slate-200 text-sm text-slate-500 flex gap-2 items-center"><ShieldCheck className="w-5 h-5 text-emerald-600" />Lixeira de egressos vazia.</div>}
+      {(() => {
+        const pend = linhas.reduce((s2, l) => s2 + (l.confirmou ? 0 : l.eg), 0);
+        return (lixeira.length > 0 || pend > 0) ? (
+          <Aviso tipo={lixeira.length ? 'erro' : 'warn'} titulo={lixeira.length ? `${lixeira.length} egresso(s) na lixeira` : `${pend} egresso(s) aguardando download`}>
+            Veja, baixe ou confirme pelas escolas na aba <button type="button" onClick={irParaEgressos} className="font-bold underline">Egressos</button>.
+          </Aviso>
+        ) : <div className="cartao bg-white border border-slate-200 text-sm text-slate-500 flex gap-2 items-center"><ShieldCheck className="w-5 h-5 text-emerald-600" />Nenhum egresso pendente e lixeira vazia.</div>;
+      })()}
 
       {confirmarAgora && (
         <Folha titulo="Virar o ano letivo agora?" onFechar={() => setConfirmarAgora('')}>
@@ -605,12 +655,13 @@ export const AvisoEgressosDiario: React.FC<{ onAbrir: () => void }> = ({ onAbrir
   const { ehNucleo, currentUser, alunosEscopoTodos, confirmacoesEgressos, minhaEscolaId, anoLetivo } = useAppStore();
   const chave = `aee_aviso_egressos_${anoLetivo.hoje}`;
   const [fechado, setFechado] = useState(() => { try { return localStorage.getItem(chave) === '1'; } catch { return false; } });
-  if (ehNucleo || currentUser.papel === 'professor_aee' || fechado) return null;
-  const concluintes = alunosEscopoTodos.filter(a => (a.egresso && !a.egresso.lixeira_desde) || (a.ativo && a.rematricula?.destino === 'concluiu' && !a.rematricula.aplicada));
+  if (currentUser.papel === 'professor_aee' || fechado) return null;
   const lixeira = alunosEscopoTodos.filter(a => a.egresso?.lixeira_desde);
-  const anos = [...new Set(concluintes.map(anoConclusaoDe).filter((x): x is number => x !== null))];
-  const confirmado = anos.every(y => confirmacoesEgressos.some(c => c.escola_id === minhaEscolaId && c.ano_conclusao === y));
-  if (!lixeira.length && (!concluintes.length || confirmado)) return null;
+  // concluintes cujas escolas ainda não confirmaram o download (no Núcleo, de todas as escolas)
+  const pendentes = alunosEscopoTodos.filter(a => ehConcluinte(a) && !confirmacoesEgressos.some(c => c.escola_id === a.escola_id && c.ano_conclusao === anoConclusaoDe(a)));
+  const escolasPend = new Set(pendentes.map(a => a.escola_id)).size;
+  void minhaEscolaId;
+  if (!lixeira.length && !pendentes.length) return null;
   const fechar = () => { try { localStorage.setItem(chave, '1'); } catch { /* sem armazenamento */ } setFechado(true); };
   const faltam = diasEntre(anoLetivo.hoje, anoLetivo.prazo_egressos);
   const vermelho = lixeira.length > 0 || faltam <= 7;
@@ -620,7 +671,9 @@ export const AvisoEgressosDiario: React.FC<{ onAbrir: () => void }> = ({ onAbrir
       <div className="flex-1 min-w-0">
         {lixeira.length
           ? <><b>{lixeira.length} egresso(s) na lixeira.</b> Ainda dá para baixar a 2ª via dos documentos antes de serem apagados.</>
-          : <><b>Baixe os documentos dos concluintes até {dataBR(anoLetivo.prazo_egressos)}</b> ({faltam > 0 ? `faltam ${faltam} dia(s)` : 'é hoje'}). Depois dessa data os dados saem do sistema.</>}
+          : ehNucleo
+            ? <><b>{pendentes.length} egresso(s) de {escolasPend} escola(s) aguardando download</b> — prazo {dataBR(anoLetivo.prazo_egressos)} ({faltam > 0 ? `faltam ${faltam} dia(s)` : 'é hoje'}).</>
+            : <><b>Baixe os documentos dos concluintes até {dataBR(anoLetivo.prazo_egressos)}</b> ({faltam > 0 ? `faltam ${faltam} dia(s)` : 'é hoje'}). Depois dessa data os dados saem do sistema.</>}
       </div>
       <button type="button" onClick={onAbrir} className="font-bold underline shrink-0 min-h-10">Ir para Egressos</button>
       <button type="button" onClick={fechar} className="p-2 -m-1 shrink-0" aria-label="Fechar aviso por hoje"><X className="w-4 h-4" /></button>

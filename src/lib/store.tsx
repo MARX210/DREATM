@@ -103,7 +103,7 @@ interface AppStoreContextType {
   confirmarRematricula: (itens: { alunoId: string; destino: DestinoRematricula; turma_id?: string | null; turno?: string }[]) => Promise<{ success: boolean; error?: string; total?: number; lote?: string }>;
   desfazerRematricula: (lote: string) => Promise<{ success: boolean; error?: string }>;
   salvarDatasAnoLetivo: (virada: string, prazo: string, confirmarAgora?: boolean) => Promise<{ success: boolean; error?: string; precisaConfirmar?: boolean }>;
-  confirmarDownloadEgressos: (anoConclusao: number) => Promise<{ success: boolean; error?: string }>;
+  confirmarDownloadEgressos: (anoConclusao: number, escolaId?: string) => Promise<{ success: boolean; error?: string }>;
   registrarDownloadEgressos: (alunoIds: string[], tipo: 'dossie' | '2via') => Promise<{ success: boolean; error?: string }>;
   restaurarEgresso: (alunoId: string, motivo: string) => Promise<{ success: boolean; error?: string }>;
   recarregarDados: () => Promise<void>;
@@ -1169,9 +1169,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [anoLetivoAtual, recarregarDados]);
 
-  const confirmarDownloadEgressos = useCallback(async (anoConclusao: number) => {
+  const confirmarDownloadEgressos = useCallback(async (anoConclusao: number, escolaId?: string) => {
     try {
-      const r = await api<{ confirmacao: ConfirmacaoEgressos }>('egressos/confirmar', { method: 'POST', body: { ano_conclusao: anoConclusao } });
+      const r = await api<{ confirmacao: ConfirmacaoEgressos }>('egressos/confirmar', { method: 'POST', body: { ano_conclusao: anoConclusao, ...(escolaId ? { escola_id: escolaId } : {}) } });
       setConfirmacoesEgressos(prev => [...prev.filter(c => !(c.escola_id === r.confirmacao.escola_id && c.ano_conclusao === anoConclusao)), r.confirmacao]);
       return { success: true };
     } catch (e: any) { return { success: false, error: e?.message || 'Não foi possível confirmar.' }; }
