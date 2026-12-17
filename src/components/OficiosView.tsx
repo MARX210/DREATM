@@ -173,7 +173,8 @@ export const OficiosView: React.FC<OficiosViewProps> = ({
 
   const handleSalvarResposta = async () => {
     if (!modalResposta) return;
-    await registrarRespostaOficio(modalResposta.id, respData, respProtocolo, respResumo);
+    const r = await registrarRespostaOficio(modalResposta.id, respData, respProtocolo, respResumo);
+    if (!r.success) { alert(r.error || 'Não foi possível salvar a resposta.'); return; }
     setModalResposta(null);
     setRespProtocolo('');
     setRespResumo('');

@@ -51,6 +51,7 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
     turmas, 
     profissionais, 
     obterPEI, 
+    carregarCompleto,
     documentos, 
     oficios, 
     salvarAluno, 
@@ -782,7 +783,14 @@ export const AlunoModal: React.FC<AlunoModalProps> = ({
                 {peiDoAluno && (
                   <button
                     type="button"
-                    onClick={() => imprimirHtml(gerarHtmlPEI(peiDoAluno), `PEI_${aluno.nome.replace(/\s+/g, '_')}`)}
+                    onClick={async () => {
+                      try {
+                        const completo = await carregarCompleto('peis', peiDoAluno.id);
+                        imprimirHtml(gerarHtmlPEI(completo), `PEI_${aluno.nome.replace(/\s+/g, '_')}`);
+                      } catch (e: any) {
+                        alert(`Não foi possível abrir o PEI para imprimir: ${e?.message || 'sem conexão'}. Tente de novo.`);
+                      }
+                    }}
                     className="min-h-11 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold flex items-center justify-center gap-1.5"
                   >
                     <Printer className="w-3.5 h-3.5" />

@@ -95,6 +95,7 @@ export const ImportarView: React.FC = () => {
   const [arrastando, setArrastando] = useState(false);
   const [importadoSucesso, setImportadoSucesso] = useState(false);
   const [totalImportados, setTotalImportados] = useState(0);
+  const [falhasImportacao, setFalhasImportacao] = useState<{ nome: string; codigo: string; motivo: string }[]>([]);
 
   // Upload do Arquivo
   const handleFileChange = async (file: File) => {
@@ -171,16 +172,18 @@ export const ImportarView: React.FC = () => {
 
     if (resultado.success) {
       setTotalImportados(resultado.totalImportados);
+      setFalhasImportacao(resultado.falhas || []);
       setImportadoEm(resultado.importadoEm);
       setImportadoSucesso(true);
       setPasso(4);
-      confetti({
+      if (!resultado.falhas?.length) confetti({
         particleCount: 100,
         spread: 70,
         origin: { y: 0.6 }
       });
     } else {
       alert(`Erro durante importação: ${resultado.error}`);
+      setFalhasImportacao(resultado.falhas || []);
     }
   };
 
@@ -559,10 +562,24 @@ export const ImportarView: React.FC = () => {
           </div>
 
           <div>
-            <h2 className="text-lg font-black text-slate-900">Importação Concluída com Sucesso!</h2>
+            <h2 className="text-lg font-black text-slate-900">{falhasImportacao.length ? 'Importação concluída com pendências' : 'Importação Concluída com Sucesso!'}</h2>
             <p className="text-xs text-slate-600 mt-1">
               Foram cadastrados e atualizados <strong>{totalImportados} estudantes</strong> da Educação Especial na base de dados da DRE Altamira.
             </p>
+            {falhasImportacao.length > 0 && (
+              <div className="mt-3 text-left rounded-lg border border-amber-300 bg-amber-50 p-3">
+                <p className="text-xs font-bold text-amber-900">
+                  {falhasImportacao.length} aluno(s) NÃO foram gravados. Corrija na planilha e importe de novo só estes:
+                </p>
+                <ul className="mt-2 max-h-48 overflow-y-auto space-y-1">
+                  {falhasImportacao.map((f, i) => (
+                    <li key={i} className="text-xs text-amber-900 break-words">
+                      <strong>{f.nome || 'Sem nome'}</strong>{f.codigo ? ` (${f.codigo})` : ''} — {f.motivo}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {importadoEm && (
               <p className="text-xs text-slate-500 mt-1">
                 Importação registrada em <strong>{formatarDataHora(importadoEm)}</strong>{arquivo?.name ? <> · arquivo <strong>{arquivo.name}</strong></> : null}.

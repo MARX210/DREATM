@@ -42,6 +42,7 @@ type SecaoPEI =
 export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) => {
   const { 
     obterPEI, 
+    carregarCompleto,
     salvarPEI, 
     escolas, 
     currentUser, 
@@ -59,7 +60,8 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
   // Inicializa com PEI existente ou template oficial da DEEI
   const [formData, setFormData] = useState<PEIOfficial>(() => {
     const existente = obterPEI(aluno.id);
-    if (existente) return existente;
+    // resumo (login) não serve para editar: começa vazio e a tela de "Carregando" cobre até chegar o completo
+    if (existente && !existente._resumo) return existente;
 
     return {
       id: '',
@@ -120,14 +122,49 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
     };
   });
 
+  // Documento completo: no login vem só o resumo; ao abrir, busca o completo antes de liberar a edição
+  const [carregandoDoc, setCarregandoDoc] = useState(() => Boolean(obterPEI(aluno.id)?._resumo));
+  const [erroCarga, setErroCarga] = useState('');
+  const [tentativaCarga, setTentativaCarga] = useState(0);
+
   useEffect(() => {
     const existente = obterPEI(aluno.id);
-    if (existente) {
-      setFormData(existente);
+    if (!existente) { setCarregandoDoc(false); return; }
+    if (existente._resumo) {
+      setCarregandoDoc(true);
+      setErroCarga('');
+      carregarCompleto('peis', existente.id).catch((e: any) => setErroCarga(e?.message || 'Não foi possível carregar.'));
+      return; // quando chegar, a lista muda e este efeito roda de novo com o documento completo
     }
-  }, [aluno.id, obterPEI]);
+    setFormData(existente);
+    setCarregandoDoc(false);
+  }, [aluno.id, obterPEI, carregarCompleto, tentativaCarga]);
 
   if (!isOpen) return null;
+
+  if (carregandoDoc) {
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center space-y-4 shadow-xl">
+          {erroCarga ? (
+            <>
+              <p className="text-sm font-bold text-red-700">Não foi possível abrir o PEI.</p>
+              <p className="text-xs text-slate-600 break-words">{erroCarga}</p>
+              <div className="flex gap-2 justify-center">
+                <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100">Fechar</button>
+                <button type="button" onClick={() => setTentativaCarga(t => t + 1)} className="px-4 py-2 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white">Tentar de novo</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="w-8 h-8 mx-auto rounded-full border-4 border-sky-200 border-t-sky-600 animate-spin" aria-hidden="true" />
+              <p className="text-sm font-semibold text-slate-700">Abrindo o PEI…</p>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const handleSalvar = async (statusFinal: 'vigente' | 'rascunho' | 'encerrado' = 'vigente') => {
     setSalvando(true);
@@ -143,6 +180,8 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
       if (res.success) {
         setMensagemSucesso(statusFinal === 'vigente' ? 'PEI oficial validado e registrado como VIGENTE!' : 'Alterações do PEI salvas com sucesso!');
         setTimeout(() => setMensagemSucesso(''), 3500);
+      } else {
+        alert(`NÃO FOI SALVO: ${res.error || 'erro ao gravar no banco de dados.'}\n\nSeus dados continuam nesta tela. Verifique a internet e clique em salvar de novo.`);
       }
     } finally {
       setSalvando(false);

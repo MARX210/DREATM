@@ -130,6 +130,10 @@ const alunosDoProfessor = async (user: any): Promise<{ profs: string[]; alunos: 
   return { profs, alunos: new Set(a.map(x => String(x.id))) };
 };
 const DOS_ALUNOS = ['pdis', 'estudos_de_caso', 'peis', 'documentos'];
+// Estudo de caso e PEI são grandes: no login vai só um RESUMO (o que listas, gráficos e pendências usam),
+// montado no próprio banco. O documento completo vem de /api/registro/<módulo>/<id> quando alguém abre,
+// edita ou imprime. Assim a carga inicial fica pequena (limite de 4,5 MB da Vercel e cota de tráfego do Neon).
+const MODULOS_RESUMIDOS = ['estudos_de_caso', 'peis'];
 
 // Migração automática (idempotente): a numeração de ofícios era única na regional inteira.
 // Agora cada escola tem a sua sequência anual e o Núcleo tem a dele (escola_id vazio).
@@ -316,9 +320,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (path[0] === 'bootstrap' && req.method === 'GET') {
       const nucleo = isNucleo(user);
       const rows: any[] = nucleo
-        ? await sql()`SELECT module,id,data FROM app_records ORDER BY updated_at DESC`
+        ? await sql()`SELECT module,id,CASE
+            WHEN module='estudos_de_caso' THEN jsonb_strip_nulls(jsonb_build_object('_resumo',true,'aluno_id',data->'aluno_id','escola_id',data->'escola_id','status',data->'status','data_preenchimento',data->'data_preenchimento','updated_at',data->'updated_at','created_by',data->'created_by',
+              'identificacao',jsonb_build_object('nome',data#>'{identificacao,nome}','data_nascimento',data#>'{identificacao,data_nascimento}'),
+              'escola_1_matricula',jsonb_build_object('nome_escola',data#>'{escola_1_matricula,nome_escola}'),
+              'apoios_saee',jsonb_build_object('acompanhante_especializado',data#>'{apoios_saee,acompanhante_especializado}','professor_aee_contraturno',data#>'{apoios_saee,professor_aee_contraturno}','tradutor_interprete_libras',data#>'{apoios_saee,tradutor_interprete_libras}')))
+            WHEN module='peis' THEN jsonb_strip_nulls(jsonb_build_object('_resumo',true,'aluno_id',data->'aluno_id','escola_id',data->'escola_id','status',data->'status','ano_letivo',data->'ano_letivo','data_elaboracao',data->'data_elaboracao','periodo_execucao',data->'periodo_execucao','updated_at',data->'updated_at','created_by',data->'created_by',
+              'identificacao',jsonb_build_object('nome',data#>'{identificacao,nome}','ano_etapa',data#>'{identificacao,ano_etapa}','turma',data#>'{identificacao,turma}','atendido_aee',data#>'{identificacao,atendido_aee}','local_aee',data#>'{identificacao,local_aee}'),
+              'qtd_indicadores',CASE WHEN jsonb_typeof(data->'indicadores')='array' THEN jsonb_array_length(data->'indicadores') ELSE 0 END))
+            ELSE data END AS data
+          FROM app_records ORDER BY updated_at DESC`
         // escola recebe só os registros dela (inclusive os ofícios que ela enviou à DRE Altamira)
-        : await sql()`SELECT module,id,data FROM app_records WHERE escola_id=${user.escola_id} ORDER BY updated_at DESC`;
+        : await sql()`SELECT module,id,CASE
+            WHEN module='estudos_de_caso' THEN jsonb_strip_nulls(jsonb_build_object('_resumo',true,'aluno_id',data->'aluno_id','escola_id',data->'escola_id','status',data->'status','data_preenchimento',data->'data_preenchimento','updated_at',data->'updated_at','created_by',data->'created_by',
+              'identificacao',jsonb_build_object('nome',data#>'{identificacao,nome}','data_nascimento',data#>'{identificacao,data_nascimento}'),
+              'escola_1_matricula',jsonb_build_object('nome_escola',data#>'{escola_1_matricula,nome_escola}'),
+              'apoios_saee',jsonb_build_object('acompanhante_especializado',data#>'{apoios_saee,acompanhante_especializado}','professor_aee_contraturno',data#>'{apoios_saee,professor_aee_contraturno}','tradutor_interprete_libras',data#>'{apoios_saee,tradutor_interprete_libras}')))
+            WHEN module='peis' THEN jsonb_strip_nulls(jsonb_build_object('_resumo',true,'aluno_id',data->'aluno_id','escola_id',data->'escola_id','status',data->'status','ano_letivo',data->'ano_letivo','data_elaboracao',data->'data_elaboracao','periodo_execucao',data->'periodo_execucao','updated_at',data->'updated_at','created_by',data->'created_by',
+              'identificacao',jsonb_build_object('nome',data#>'{identificacao,nome}','ano_etapa',data#>'{identificacao,ano_etapa}','turma',data#>'{identificacao,turma}','atendido_aee',data#>'{identificacao,atendido_aee}','local_aee',data#>'{identificacao,local_aee}'),
+              'qtd_indicadores',CASE WHEN jsonb_typeof(data->'indicadores')='array' THEN jsonb_array_length(data->'indicadores') ELSE 0 END))
+            ELSE data END AS data
+          FROM app_records WHERE escola_id=${user.escola_id} ORDER BY updated_at DESC`;
       const out: Record<string, any[]> = {}; MODULES.forEach(m => out[m] = []);
       const meus = await alunosDoProfessor(user);
       for (const r of rows) {
@@ -372,6 +394,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (mod !== 'escolas' && escola_id !== user.escola_id) { errors.push({ id, error: 'Acesso negado: você só pode gerenciar registros da sua escola.' }); continue; }
         }
         if (!permitido(id, o)) { errors.push({ id, error: 'Acesso negado: este aluno não está vinculado a você.' }); continue; }
+        // trava de segurança: um resumo nunca pode substituir o documento completo no banco
+        if (MODULOS_RESUMIDOS.includes(mod) && o._resumo) { errors.push({ id, error: 'O documento ainda não terminou de carregar. Feche, abra de novo e salve.' }); continue; }
         prepared.push({ id, escola_id, data: o });
       }
 
@@ -411,6 +435,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         else await sql()`DELETE FROM app_records WHERE module=${mod} AND id = ANY(${deletes}::text[]) AND escola_id=${user.escola_id}`;
       }
       return json(res, errors.length ? 207 : 200, { ok: errors.length === 0, errors });
+    }
+
+    // ----- documento completo (estudo de caso / PEI), com as mesmas regras de acesso da carga inicial -----
+    if (path[0] === 'registro' && req.method === 'GET') {
+      const mod = String(path[1] || ''); const id = String(path[2] || '');
+      if (!MODULOS_RESUMIDOS.includes(mod) || !id) return json(res, 400, { error: 'Pedido inválido.' });
+      const rec: any = (await sql()`SELECT escola_id,data FROM app_records WHERE module=${mod} AND id=${id}`)[0];
+      if (!rec) return json(res, 404, { error: 'Documento não encontrado. Ele pode ter sido excluído.' });
+      if (!isNucleo(user) && rec.escola_id !== user.escola_id) return json(res, 403, { error: 'Acesso negado.' });
+      const meus = await alunosDoProfessor(user);
+      if (meus && !meus.alunos.has(String(rec.data?.aluno_id))) return json(res, 403, { error: 'Acesso negado: este aluno não está vinculado a você.' });
+      return json(res, 200, { registro: { ...rec.data, id } });
     }
 
     // ----- auditoria enviada pelo front-end (o usuário é sempre o da sessão) -----

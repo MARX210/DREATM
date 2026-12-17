@@ -130,7 +130,8 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
 
   const handleExcluir = async (aluno: AlunoComStatus) => {
     if (confirm(`Tem certeza que deseja inativar a matrícula do aluno ${aluno.nome}? Esta ação será registrada no log de auditoria.`)) {
-      await inativarAluno(aluno.id);
+      const r = await inativarAluno(aluno.id);
+      if (!r.success) alert(r.error);
     }
   };
 

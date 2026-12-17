@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { normalizarCids } from './cid';
 import { normalizarTurno, turnoDoAluno } from './turno';
 import { 
@@ -24,9 +24,10 @@ import {
   dbStatusUsuario,
   dbExcluirUsuario,
   generateUUID,
+  dbSync,
 } from './api/syncService';
 import { api } from './api/client';
-import { useEntitySync } from './api/useEntitySync';
+import { useEntitySync, temAlteracoesPendentes } from './api/useEntitySync';
 
 // Perfil "vazio" usado apenas antes do login (nunca concede acesso a nada)
 const GUEST: Profile = { id: '', nome: '', email: '', cargo: '', papel: 'secretaria_escola', escola_id: null, ativo: false, created_at: '' };
@@ -78,6 +79,7 @@ interface AppStoreContextType {
   excluirPEI: (id: string) => Promise<{ success: boolean; error?: string }>;
   obterEstudoDeCaso: (alunoId: string) => EstudoDeCaso | undefined;
   obterPEI: (alunoId: string) => PEIOfficial | undefined;
+  carregarCompleto: <M extends 'estudos_de_caso' | 'peis'>(modulo: M, id: string) => Promise<M extends 'peis' ? PEIOfficial : EstudoDeCaso>;
   salvarDocumento: (doc: Omit<DocumentoAluno, 'id' | 'created_at'>) => Promise<{ success: boolean; id?: string; error?: string }>;
   excluirDocumento: (id: string) => Promise<{ success: boolean; error?: string }>;
   salvarOficio: (dados: Partial<Oficio>) => Promise<{ success: boolean; id?: string; error?: string }>;
@@ -87,7 +89,7 @@ interface AppStoreContextType {
   alternarStatusUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
   excluirUsuario: (id: string) => Promise<{ success: boolean; error?: string }>;
   registrarLog: (acao: string, tabela: string, registroId?: string, detalhes?: Record<string, unknown>) => void;
-  importarAlunosEmLote: (linhasValidadas: any[], arquivoNome?: string) => Promise<{ success: boolean; totalImportados: number; importadoEm?: string; error?: string }>;
+  importarAlunosEmLote: (linhasValidadas: any[], arquivoNome?: string) => Promise<{ success: boolean; totalImportados: number; importadoEm?: string; error?: string; falhas?: { nome: string; codigo: string; motivo: string }[] }>;
 
   // Estado da conexão com o banco (Neon)
   carregando: boolean;
@@ -182,15 +184,75 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (ok) setSyncErro(null);
     else setSyncErro(message || `Não foi possível salvar (${module}). Verifique a conexão.`);
   }, []);
-  useEntitySync('escolas', escolasState, epoch, onSyncResult);
-  useEntitySync('profissionais', profissionaisState, epoch, onSyncResult);
-  useEntitySync('turmas', turmasState, epoch, onSyncResult);
-  useEntitySync('alunos', alunosState, epoch, onSyncResult);
-  useEntitySync('pdis', pdisState, epoch, onSyncResult);
-  useEntitySync('estudos_de_caso', estudosDeCasoState, epoch, onSyncResult);
-  useEntitySync('peis', peisState, epoch, onSyncResult);
-  useEntitySync('documentos', documentosState, epoch, onSyncResult);
-  useEntitySync('oficios', oficiosState, epoch, onSyncResult);
+  const sinc = {
+    escolas: useEntitySync('escolas', escolasState, epoch, onSyncResult),
+    profissionais: useEntitySync('profissionais', profissionaisState, epoch, onSyncResult),
+    turmas: useEntitySync('turmas', turmasState, epoch, onSyncResult),
+    alunos: useEntitySync('alunos', alunosState, epoch, onSyncResult),
+    pdis: useEntitySync('pdis', pdisState, epoch, onSyncResult),
+    estudos_de_caso: useEntitySync('estudos_de_caso', estudosDeCasoState, epoch, onSyncResult),
+    peis: useEntitySync('peis', peisState, epoch, onSyncResult),
+    documentos: useEntitySync('documentos', documentosState, epoch, onSyncResult),
+    oficios: useEntitySync('oficios', oficiosState, epoch, onSyncResult),
+  };
+  const sincRef = useRef(sinc);
+  sincRef.current = sinc;
+
+  // Aviso do navegador se a pessoa tentar fechar/recarregar a página com algo ainda não salvo no banco
+  useEffect(() => {
+    const aviso = (e: BeforeUnloadEvent) => {
+      if (!temAlteracoesPendentes()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', aviso);
+    return () => window.removeEventListener('beforeunload', aviso);
+  }, []);
+
+  /**
+   * Grava direto no banco e ESPERA a confirmação antes de dizer "salvo" na tela.
+   * Devolve null quando deu certo, ou a mensagem de erro para mostrar no próprio formulário.
+   * Quando dá certo, marca os registros como já enviados (o salvamento automático não reenvia).
+   */
+  const gravarNoBanco = useCallback(async (
+    modulo: keyof typeof sinc,
+    registros: { id: string }[],
+    excluir: string[] = [],
+  ): Promise<string | null> => {
+    try {
+      const r = await dbSync(modulo, registros, excluir);
+      if (r.errors?.length) {
+        const msg = r.errors[0].error || 'Não foi possível salvar.';
+        if (/duplicad/i.test(msg)) {
+          if (modulo === 'alunos') return 'Já existe um aluno com este código/matrícula no sistema (pode estar cadastrado em outra escola). Confira o número da matrícula. Se o aluno veio transferido, peça ao Núcleo para transferir o cadastro.';
+          if (modulo === 'escolas') return 'Já existe uma escola com este código no sistema. Confira o código ou deixe em branco para o sistema gerar um.';
+          if (modulo === 'oficios') return 'NUMERO_OFICIO_DUPLICADO';
+        }
+        return `${msg} Nada foi salvo — tente novamente.`;
+      }
+      sincRef.current[modulo].marcarSalvos(registros as any);
+      sincRef.current[modulo].marcarExcluidos(excluir);
+      return null;
+    } catch (e: any) {
+      if (e?.status === 401) return 'Sua sessão expirou. Entre novamente no sistema e refaça este cadastro.';
+      if (e?.status) return `${e.message || 'Erro no servidor.'} Nada foi salvo — tente novamente.`;
+      return 'Não foi possível salvar: sem conexão com o servidor. Verifique a internet e clique em salvar de novo. Nada foi perdido nesta tela.';
+    }
+  }, []);
+
+  // Código automático sem risco de repetir (antes usava só 4 dígitos do relógio e podia coincidir)
+  const gerarCodigo = (prefixo: string) =>
+    `${prefixo}-${new Date().getFullYear()}-${generateUUID().replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+
+  // Cópias sempre atualizadas das listas (para montar o registro final antes de gravar)
+  const alunosRef = useRef(alunosState); alunosRef.current = alunosState;
+  const escolasRef = useRef(escolasState); escolasRef.current = escolasState;
+  const turmasRef = useRef(turmasState); turmasRef.current = turmasState;
+  const profissionaisRef = useRef(profissionaisState); profissionaisRef.current = profissionaisState;
+  const estudosRef = useRef(estudosDeCasoState); estudosRef.current = estudosDeCasoState;
+  const peisRef = useRef(peisState); peisRef.current = peisState;
+  const documentosRef = useRef(documentosState); documentosRef.current = documentosState;
+  const oficiosRef = useRef(oficiosState); oficiosRef.current = oficiosState;
 
   const currentUser = useMemo(() => {
     return profilesState.find(p => p.id === currentUserId) || GUEST;
@@ -325,30 +387,33 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const now = new Date().toISOString();
       let alunoId = dados.id;
 
+      // Código digitado igual ao de outro aluno visível: avisa antes de mandar ao banco
+      const codigoDigitado = String(dados.codigo || '').trim();
+      const codigoAnterior = alunoId ? String(alunosRef.current.find(a => a.id === alunoId)?.codigo || '').trim() : '';
+      if (codigoDigitado && codigoDigitado.toLowerCase() !== codigoAnterior.toLowerCase() && alunosRef.current.some(a => a.id !== alunoId && String(a.codigo || '').trim().toLowerCase() === codigoDigitado.toLowerCase())) {
+        return { success: false, error: `Já existe um aluno com o código/matrícula "${codigoDigitado}". Confira o número.` };
+      }
+
       if (alunoId) {
         // Atualizar
-        let alunoAtualizado: Aluno | null = null;
-        setAlunosState(prev => prev.map(item => {
-          if (item.id === alunoId) {
-            alunoAtualizado = {
-              ...item,
-              ...dados,
-              updated_by: currentUser.id,
-              updated_at: now,
-            } as Aluno;
-            return alunoAtualizado;
-          }
-          return item;
-        }));
-        if (alunoAtualizado) {
-        }
-        registrarLog('ATUALIZACAO_ALUNO', 'alunos', alunoId, { codigo: dados.codigo, nome: dados.nome });
+        const atual = alunosRef.current.find(item => item.id === alunoId);
+        if (!atual) return { success: false, error: 'Aluno não encontrado. Recarregue a página e tente de novo.' };
+        const alunoAtualizado = {
+          ...atual,
+          ...dados,
+          updated_by: currentUser.id,
+          updated_at: now,
+        } as Aluno;
+        const erro = await gravarNoBanco('alunos', [alunoAtualizado]);
+        if (erro) return { success: false, error: erro };
+        setAlunosState(prev => prev.map(item => item.id === alunoId ? alunoAtualizado : item));
+        registrarLog('ATUALIZACAO_ALUNO', 'alunos', alunoId, { codigo: alunoAtualizado.codigo, nome: alunoAtualizado.nome });
       } else {
         // Criar
         alunoId = generateUUID();
         const novoAluno: Aluno = {
           id: alunoId,
-          codigo: dados.codigo || `ALU-${Date.now().toString().slice(-4)}`,
+          codigo: codigoDigitado || gerarCodigo('ALU'),
           nome: dados.nome || '',
           data_nascimento: dados.data_nascimento,
           idade_informada: dados.idade_informada,
@@ -375,6 +440,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           updated_at: now,
         };
 
+        const erro = await gravarNoBanco('alunos', [novoAluno]);
+        if (erro) return { success: false, error: erro };
         setAlunosState(prev => [novoAluno, ...prev]);
         registrarLog('CRIACAO_ALUNO', 'alunos', alunoId, { codigo: novoAluno.codigo, nome: novoAluno.nome });
       }
@@ -384,7 +451,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const msg = err instanceof Error ? err.message : 'Erro ao salvar aluno';
       return { success: false, error: msg };
     }
-  }, [ehNucleo, minhaEscolaId, currentUser.id, registrarLog, ehProfessor, meuProfissionalId]);
+  }, [ehNucleo, minhaEscolaId, currentUser.id, registrarLog, ehProfessor, meuProfissionalId, gravarNoBanco]);
 
   const inativarAluno = useCallback(async (id: string) => {
     const alvo = alunosState.find(a => a.id === id);
@@ -393,10 +460,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return { success: false, error: 'Permissão negada' };
     }
 
-    setAlunosState(prev => prev.map(a => a.id === id ? { ...a, ativo: false, updated_at: new Date().toISOString() } : a));
+    const inativo = { ...alvo, ativo: false, updated_at: new Date().toISOString() } as Aluno;
+    const erro = await gravarNoBanco('alunos', [inativo]);
+    if (erro) return { success: false, error: erro };
+    setAlunosState(prev => prev.map(a => a.id === id ? inativo : a));
     registrarLog('INATIVACAO_ALUNO', 'alunos', id, { codigo: alvo.codigo, nome: alvo.nome });
     return { success: true };
-  }, [alunosState, ehNucleo, minhaEscolaId, registrarLog]);
+  }, [alunosState, ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   const salvarEscola = useCallback(async (dados: Partial<Escola>) => {
     if (!ehNucleo && dados.id && dados.id !== minhaEscolaId) {
@@ -404,22 +474,18 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     if (dados.id) {
-      let escolaAtualizada: Escola | null = null;
-      setEscolasState(prev => prev.map(e => {
-        if (e.id === dados.id) {
-          const srmStatus = dados.srm_status || e.srm_status;
-          escolaAtualizada = {
-            ...e,
-            ...dados,
-            possui_srm: srmStatus ? (srmStatus === 'ativa' || srmStatus === 'inativa') : e.possui_srm,
-            updated_at: new Date().toISOString()
-          } as Escola;
-          return escolaAtualizada;
-        }
-        return e;
-      }));
-      if (escolaAtualizada) {
-      }
+      const e = escolasRef.current.find(x => x.id === dados.id);
+      if (!e) return { success: false, error: 'Escola não encontrada. Recarregue a página e tente de novo.' };
+      const srmStatus = dados.srm_status || e.srm_status;
+      const escolaAtualizada = {
+        ...e,
+        ...dados,
+        possui_srm: srmStatus ? (srmStatus === 'ativa' || srmStatus === 'inativa') : e.possui_srm,
+        updated_at: new Date().toISOString()
+      } as Escola;
+      const erro = await gravarNoBanco('escolas', [escolaAtualizada]);
+      if (erro) return { success: false, error: erro };
+      setEscolasState(prev => prev.map(x => x.id === dados.id ? escolaAtualizada : x));
       registrarLog('ATUALIZACAO_ESCOLA', 'escolas', dados.id, { nome: dados.nome, municipio: dados.municipio });
       return { success: true, id: dados.id };
     } else {
@@ -428,7 +494,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const srmStatus = dados.srm_status || (dados.possui_srm ? 'ativa' : 'nao_possui');
       const nova: Escola = {
         id: novoId,
-        codigo: dados.codigo?.trim() || `ESC-${siglaMuni}-${Date.now().toString().slice(-3)}`,
+        codigo: dados.codigo?.trim() || gerarCodigo(`ESC-${siglaMuni}`),
         nome: dados.nome?.trim() || 'Nova Escola Estadual',
         municipio: dados.municipio || 'Altamira',
         diretor_nome: dados.diretor_nome || '',
@@ -450,18 +516,25 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ativa: true,
         created_at: new Date().toISOString(),
       };
+      const erro = await gravarNoBanco('escolas', [nova]);
+      if (erro) return { success: false, error: erro };
       setEscolasState(prev => [nova, ...prev]);
       registrarLog('CRIACAO_ESCOLA', 'escolas', novoId, { nome: nova.nome, codigo: nova.codigo, municipio: nova.municipio });
       return { success: true, id: novoId };
     }
-  }, [ehNucleo, minhaEscolaId, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   const inativarEscola = useCallback(async (id: string) => {
     if (!ehNucleo) return { success: false, error: 'Apenas a equipe do Núcleo pode inativar escolas.' };
-    setEscolasState(prev => prev.map(e => e.id === id ? { ...e, ativa: false } : e));
+    const alvo = escolasRef.current.find(e => e.id === id);
+    if (!alvo) return { success: false, error: 'Escola não encontrada.' };
+    const inativa = { ...alvo, ativa: false } as Escola;
+    const erro = await gravarNoBanco('escolas', [inativa]);
+    if (erro) return { success: false, error: erro };
+    setEscolasState(prev => prev.map(e => e.id === id ? inativa : e));
     registrarLog('INATIVACAO_ESCOLA', 'escolas', id);
     return { success: true };
-  }, [ehNucleo, registrarLog]);
+  }, [ehNucleo, registrarLog, gravarNoBanco]);
 
   const excluirEscola = useCallback(async (id: string) => {
     if (!ehNucleo) return { success: false, error: 'Apenas a equipe do Núcleo pode excluir escolas.' };
@@ -470,12 +543,21 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const qtdUsuarios = profilesState.filter(p => p.escola_id === id).length;
     if (qtdUsuarios) return { success: false, error: `Existem ${qtdUsuarios} usuário(s) vinculados a esta escola. Exclua ou mude esses usuários antes.` };
     const nome = escolasState.find(e => e.id === id)?.nome;
+    // apaga no banco primeiro (turmas e profissionais da escola, depois a escola) e só então tira da tela
+    const turmasIds = turmasRef.current.filter(t => t.escola_id === id).map(t => t.id);
+    const profsIds = profissionaisRef.current.filter(p => p.escola_id === id).map(p => p.id);
+    const erroT = turmasIds.length ? await gravarNoBanco('turmas', [], turmasIds) : null;
+    if (erroT) return { success: false, error: erroT };
+    const erroP = profsIds.length ? await gravarNoBanco('profissionais', [], profsIds) : null;
+    if (erroP) return { success: false, error: erroP };
+    const erroE = await gravarNoBanco('escolas', [], [id]);
+    if (erroE) return { success: false, error: erroE };
     setTurmasState(prev => prev.filter(t => t.escola_id !== id));
     setProfissionaisState(prev => prev.filter(p => p.escola_id !== id));
     setEscolasState(prev => prev.filter(e => e.id !== id));
     registrarLog('EXCLUSAO_ESCOLA', 'escolas', id, { nome });
     return { success: true };
-  }, [ehNucleo, alunosState, profilesState, escolasState, registrarLog]);
+  }, [ehNucleo, alunosState, profilesState, escolasState, registrarLog, gravarNoBanco]);
 
   const salvarTurma = useCallback(async (dados: Partial<Turma>) => {
     const escolaAlvo = dados.escola_id || minhaEscolaId;
@@ -484,16 +566,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     if (dados.id) {
-      let turmaAtualizada: Turma | null = null;
-      setTurmasState(prev => prev.map(t => {
-        if (t.id === dados.id) {
-          turmaAtualizada = { ...t, ...dados } as Turma;
-          return turmaAtualizada;
-        }
-        return t;
-      }));
-      if (turmaAtualizada) {
-      }
+      const t = turmasRef.current.find(x => x.id === dados.id);
+      if (!t) return { success: false, error: 'Turma não encontrada. Recarregue a página e tente de novo.' };
+      const turmaAtualizada = { ...t, ...dados } as Turma;
+      const erro = await gravarNoBanco('turmas', [turmaAtualizada]);
+      if (erro) return { success: false, error: erro };
+      setTurmasState(prev => prev.map(x => x.id === dados.id ? turmaAtualizada : x));
       registrarLog('ATUALIZACAO_TURMA', 'turmas', dados.id, { nome: dados.nome });
       return { success: true, id: dados.id };
     } else {
@@ -509,21 +587,25 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         professor_aee_id: dados.professor_aee_id || null,
         created_at: new Date().toISOString(),
       };
+      const erro = await gravarNoBanco('turmas', [nova]);
+      if (erro) return { success: false, error: erro };
       setTurmasState(prev => [nova, ...prev]);
       registrarLog('CRIACAO_TURMA', 'turmas', novoId, { codigo: nova.codigo, escola_id: nova.escola_id });
       return { success: true, id: novoId };
     }
-  }, [ehNucleo, minhaEscolaId, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   const excluirTurma = useCallback(async (id: string) => {
     const turma = turmasState.find(t => t.id === id);
     if (!turma) return { success: false, error: 'Turma não encontrada' };
     if (!ehNucleo && turma.escola_id !== minhaEscolaId) return { success: false, error: 'Permissão negada' };
 
+    const erro = await gravarNoBanco('turmas', [], [id]);
+    if (erro) return { success: false, error: erro };
     setTurmasState(prev => prev.filter(t => t.id !== id));
     registrarLog('EXCLUSAO_TURMA', 'turmas', id);
     return { success: true };
-  }, [turmasState, ehNucleo, minhaEscolaId, registrarLog]);
+  }, [turmasState, ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   const salvarProfissional = useCallback(async (dados: Partial<Profissional>) => {
     const escolaAlvo = dados.escola_id || minhaEscolaId;
@@ -532,16 +614,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     if (dados.id) {
-      let profAtualizado: Profissional | null = null;
-      setProfissionaisState(prev => prev.map(p => {
-        if (p.id === dados.id) {
-          profAtualizado = { ...p, ...dados } as Profissional;
-          return profAtualizado;
-        }
-        return p;
-      }));
-      if (profAtualizado) {
-      }
+      const p = profissionaisRef.current.find(x => x.id === dados.id);
+      if (!p) return { success: false, error: 'Profissional não encontrado. Recarregue a página e tente de novo.' };
+      const profAtualizado = { ...p, ...dados } as Profissional;
+      const erro = await gravarNoBanco('profissionais', [profAtualizado]);
+      if (erro) return { success: false, error: erro };
+      setProfissionaisState(prev => prev.map(x => x.id === dados.id ? profAtualizado : x));
       registrarLog('ATUALIZACAO_PROFISSIONAL', 'profissionais', dados.id, { nome: dados.nome });
       return { success: true, id: dados.id };
     } else {
@@ -556,21 +634,26 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ativo: true,
         created_at: new Date().toISOString(),
       };
+      const erro = await gravarNoBanco('profissionais', [novo]);
+      if (erro) return { success: false, error: erro };
       setProfissionaisState(prev => [novo, ...prev]);
       registrarLog('CRIACAO_PROFISSIONAL', 'profissionais', novoId, { nome: novo.nome, tipo: novo.tipo });
       return { success: true, id: novoId };
     }
-  }, [ehNucleo, minhaEscolaId, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   const inativarProfissional = useCallback(async (id: string) => {
     const prof = profissionaisState.find(p => p.id === id);
     if (!prof) return { success: false, error: 'Profissional não encontrado' };
     if (!ehNucleo && prof.escola_id !== minhaEscolaId) return { success: false, error: 'Permissão negada' };
 
-    setProfissionaisState(prev => prev.map(p => p.id === id ? { ...p, ativo: false } : p));
+    const inativo = { ...prof, ativo: false } as Profissional;
+    const erro = await gravarNoBanco('profissionais', [inativo]);
+    if (erro) return { success: false, error: erro };
+    setProfissionaisState(prev => prev.map(p => p.id === id ? inativo : p));
     registrarLog('INATIVACAO_PROFISSIONAL', 'profissionais', id);
     return { success: true };
-  }, [profissionaisState, ehNucleo, minhaEscolaId, registrarLog]);
+  }, [profissionaisState, ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   const salvarPDI = useCallback(async (dados: Partial<PDI>) => {
     const aluno = alunosState.find(a => a.id === dados.aluno_id);
@@ -650,7 +733,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     if (dados.id) {
-      setEstudosDeCasoState(prev => prev.map(e => e.id === dados.id ? { ...e, ...dados, updated_at: now } as EstudoDeCaso : e));
+      const e = estudosRef.current.find(x => x.id === dados.id);
+      if (!e) return { success: false, error: 'Estudo de caso não encontrado. Recarregue a página e tente de novo.' };
+      if (e._resumo) return { success: false, error: 'O estudo de caso ainda está carregando. Feche, abra de novo e salve.' };
+      const { _resumo: _r1, ...dadosLimpos } = dados as EstudoDeCaso;
+      const atualizado = { ...e, ...dadosLimpos, updated_at: now } as EstudoDeCaso;
+      const erro = await gravarNoBanco('estudos_de_caso', [atualizado]);
+      if (erro) return { success: false, error: erro };
+      setEstudosDeCasoState(prev => prev.map(x => x.id === dados.id ? atualizado : x));
       registrarLog('ATUALIZACAO_ESTUDO_CASO', 'estudos_de_caso', dados.id, { aluno_id: dados.aluno_id });
       return { success: true, id: dados.id };
     } else {
@@ -663,18 +753,22 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         created_by: currentUser.id,
         updated_at: now,
       };
+      const erro = await gravarNoBanco('estudos_de_caso', [novo]);
+      if (erro) return { success: false, error: erro };
       setEstudosDeCasoState(prev => [novo, ...prev]);
       registrarLog('CRIACAO_ESTUDO_CASO', 'estudos_de_caso', novoId, { aluno_id: dados.aluno_id });
       return { success: true, id: novoId };
     }
-  }, [currentUser.id, registrarLog, estudosDeCasoState]);
+  }, [currentUser.id, registrarLog, estudosDeCasoState, gravarNoBanco]);
 
   const excluirEstudoDeCaso = useCallback(async (id: string) => {
     const registro = estudosDeCasoState.find(e => e.id === id);
+    const erro = await gravarNoBanco('estudos_de_caso', [], [id]);
+    if (erro) return { success: false, error: erro };
     setEstudosDeCasoState(prev => prev.filter(e => e.id !== id));
     registrarLog('EXCLUSAO_ESTUDO_CASO', 'estudos_de_caso', id, { aluno_id: registro?.aluno_id, status: registro?.status });
     return { success: true };
-  }, [registrarLog, estudosDeCasoState]);
+  }, [registrarLog, estudosDeCasoState, gravarNoBanco]);
 
   const salvarPEI = useCallback(async (dados: Partial<PEIOfficial>) => {
     const now = new Date().toISOString();
@@ -689,7 +783,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     if (dados.id) {
-      setPeisState(prev => prev.map(p => p.id === dados.id ? { ...p, ...dados, updated_at: now } as PEIOfficial : p));
+      const p = peisRef.current.find(x => x.id === dados.id);
+      if (!p) return { success: false, error: 'PEI não encontrado. Recarregue a página e tente de novo.' };
+      if (p._resumo) return { success: false, error: 'O PEI ainda está carregando. Feche, abra de novo e salve.' };
+      const { _resumo: _r2, qtd_indicadores: _q, ...dadosLimpos } = dados as PEIOfficial;
+      const atualizado = { ...p, ...dadosLimpos, updated_at: now } as PEIOfficial;
+      const erro = await gravarNoBanco('peis', [atualizado]);
+      if (erro) return { success: false, error: erro };
+      setPeisState(prev => prev.map(x => x.id === dados.id ? atualizado : x));
       registrarLog('ATUALIZACAO_PEI', 'peis', dados.id, { aluno_id: dados.aluno_id });
       return { success: true, id: dados.id };
     } else {
@@ -703,17 +804,21 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         created_by: currentUser.id,
         updated_at: now,
       };
+      const erro = await gravarNoBanco('peis', [novo]);
+      if (erro) return { success: false, error: erro };
       setPeisState(prev => [novo, ...prev]);
       registrarLog('CRIACAO_PEI', 'peis', novoId, { aluno_id: dados.aluno_id });
       return { success: true, id: novoId };
     }
-  }, [currentUser.id, registrarLog, peisState]);
+  }, [currentUser.id, registrarLog, peisState, gravarNoBanco]);
 
   const excluirPEI = useCallback(async (id: string) => {
+    const erro = await gravarNoBanco('peis', [], [id]);
+    if (erro) return { success: false, error: erro };
     setPeisState(prev => prev.filter(p => p.id !== id));
     registrarLog('EXCLUSAO_PEI', 'peis', id);
     return { success: true };
-  }, [registrarLog]);
+  }, [registrarLog, gravarNoBanco]);
 
   const obterEstudoDeCaso = useCallback((alunoId: string) => {
     return estudosDeCasoState.find(e => e.aluno_id === alunoId);
@@ -722,6 +827,34 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const obterPEI = useCallback((alunoId: string) => {
     return peisState.find(p => p.aluno_id === alunoId);
   }, [peisState]);
+
+  // Estudo de caso e PEI chegam no login só como resumo. Esta função busca o documento completo
+  // (uma vez só por documento), troca o resumo pelo completo na tela e devolve o completo.
+  const carregandoCompleto = useRef(new Map<string, Promise<any>>());
+  const carregarCompleto = useCallback(async (modulo: 'estudos_de_caso' | 'peis', id: string): Promise<any> => {
+    const lista: any[] = modulo === 'peis' ? peisRef.current : estudosRef.current;
+    const atual = lista.find(x => x.id === id);
+    if (atual && !atual._resumo) return atual;
+    const chave = `${modulo}:${id}`;
+    const emAndamento = carregandoCompleto.current.get(chave);
+    if (emAndamento) return emAndamento;
+    const promessa = (async () => {
+      try {
+        const r = await api<{ registro: any }>(`registro/${modulo}/${encodeURIComponent(id)}`);
+        const completo = r.registro;
+        sincRef.current[modulo].marcarSalvos([completo]);
+        if (modulo === 'peis') setPeisState(prev => prev.map(x => x.id === id ? completo : x));
+        else setEstudosDeCasoState(prev => prev.map(x => x.id === id ? completo : x));
+        if (modulo === 'peis') peisRef.current = peisRef.current.map(x => x.id === id ? completo : x);
+        else estudosRef.current = estudosRef.current.map(x => x.id === id ? completo : x);
+        return completo;
+      } finally {
+        carregandoCompleto.current.delete(chave);
+      }
+    })();
+    carregandoCompleto.current.set(chave, promessa);
+    return promessa;
+  }, []);
 
   const salvarDocumento = useCallback(async (doc: Omit<DocumentoAluno, 'id' | 'created_at'>) => {
     if (!ehNucleo && doc.escola_id !== minhaEscolaId) {
@@ -733,20 +866,24 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       id: novoId,
       created_at: new Date().toISOString(),
     };
+    const erro = await gravarNoBanco('documentos', [novoDoc]);
+    if (erro) return { success: false, error: erro };
     setDocumentosState(prev => [novoDoc, ...prev]);
     registrarLog('UPLOAD_DOCUMENTO', 'documentos_aluno', novoId, { tipo: doc.tipo, titulo: doc.titulo });
     return { success: true, id: novoId };
-  }, [ehNucleo, minhaEscolaId, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   const excluirDocumento = useCallback(async (id: string) => {
     const doc = documentosState.find(d => d.id === id);
     if (!doc) return { success: false, error: 'Documento não encontrado' };
     if (!ehNucleo && doc.escola_id !== minhaEscolaId) return { success: false, error: 'Permissão negada' };
 
+    const erro = await gravarNoBanco('documentos', [], [id]);
+    if (erro) { alert(erro); return { success: false, error: erro }; }
     setDocumentosState(prev => prev.filter(d => d.id !== id));
     registrarLog('EXCLUSAO_DOCUMENTO', 'documentos_aluno', id);
     return { success: true };
-  }, [documentosState, ehNucleo, minhaEscolaId, registrarLog]);
+  }, [documentosState, ehNucleo, minhaEscolaId, registrarLog, gravarNoBanco]);
 
   // Numeração anual separada: uma sequência para o Núcleo e uma para cada escola
   const proximoNumeroOficio = useCallback((ano: number, escolaId: string | null = ehNucleo ? null : minhaEscolaId) => {
@@ -770,26 +907,22 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const now = new Date().toISOString();
 
     if (dados.id) {
-      let oficioAtualizado: Oficio | null = null;
-      setOficiosState(prev => prev.map(o => {
-        if (o.id === dados.id) {
-          oficioAtualizado = {
-            ...o,
-            ...dados,
-            emitido_em: dados.status === 'emitido' && !o.emitido_em ? now : o.emitido_em,
-          } as Oficio;
-          return oficioAtualizado;
-        }
-        return o;
-      }));
-      if (oficioAtualizado) {
-      }
+      const o = oficiosRef.current.find(x => x.id === dados.id);
+      if (!o) return { success: false, error: 'Ofício não encontrado. Recarregue a página e tente de novo.' };
+      const oficioAtualizado = {
+        ...o,
+        ...dados,
+        emitido_em: dados.status === 'emitido' && !o.emitido_em ? now : o.emitido_em,
+      } as Oficio;
+      const erro = await gravarNoBanco('oficios', [oficioAtualizado]);
+      if (erro) return { success: false, error: erro === 'NUMERO_OFICIO_DUPLICADO' ? 'Já existe outro ofício com este número neste ano. Confira a numeração.' : erro };
+      setOficiosState(prev => prev.map(x => x.id === dados.id ? oficioAtualizado : x));
       registrarLog('ATUALIZACAO_OFICIO', 'oficios', dados.id, { numero: dados.numero, status: dados.status });
       return { success: true, id: dados.id };
     } else {
-      const numero = proximoNumeroOficio(ano, dados.escola_id || null);
+      let numero = proximoNumeroOficio(ano, dados.escola_id || null);
       const novoId = generateUUID();
-      const novo: Oficio = {
+      let novo: Oficio = {
         id: novoId,
         ano,
         numero,
@@ -804,11 +937,19 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         created_at: now,
         alunos_ids: dados.alunos_ids || [],
       };
+      // Se outra pessoa da mesma escola emitiu um ofício ao mesmo tempo, o número já foi usado: tenta o próximo
+      let erro = await gravarNoBanco('oficios', [novo]);
+      for (let tentativa = 0; erro === 'NUMERO_OFICIO_DUPLICADO' && tentativa < 5; tentativa++) {
+        numero += 1;
+        novo = { ...novo, numero };
+        erro = await gravarNoBanco('oficios', [novo]);
+      }
+      if (erro) return { success: false, error: erro === 'NUMERO_OFICIO_DUPLICADO' ? 'Não foi possível reservar um número para este ofício. Recarregue a página e tente de novo.' : erro };
       setOficiosState(prev => [novo, ...prev]);
       registrarLog('EMISSAO_OFICIO', 'oficios', novoId, { numero, ano, destinatario: novo.destinatario });
       return { success: true, id: novoId };
     }
-  }, [ehNucleo, minhaEscolaId, oficiosState, proximoNumeroOficio, currentUser, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, oficiosState, proximoNumeroOficio, currentUser, registrarLog, gravarNoBanco]);
 
   const registrarRespostaOficio = useCallback(async (
     id: string,
@@ -820,24 +961,20 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!ehNucleo && !oficiosState.some(o => o.id === id && o.escola_id === minhaEscolaId)) {
       return { success: false, error: 'Você só pode registrar respostas dos ofícios da sua escola.' };
     }
-    let respOficio: Oficio | null = null;
-    setOficiosState(prev => prev.map(o => {
-      if (o.id === id) {
-        respOficio = {
-          ...o,
-          status: 'respondido',
-          resposta_recebida_em: dataResp,
-          resposta_resumo: protocolo ? `[Protocolo ${protocolo}] ${resumo}` : resumo,
-        };
-        return respOficio;
-      }
-      return o;
-    }));
-    if (respOficio) {
-    }
+    const o = oficiosRef.current.find(x => x.id === id);
+    if (!o) return { success: false, error: 'Ofício não encontrado.' };
+    const respOficio: Oficio = {
+      ...o,
+      status: 'respondido',
+      resposta_recebida_em: dataResp,
+      resposta_resumo: protocolo ? `[Protocolo ${protocolo}] ${resumo}` : resumo,
+    };
+    const erro = await gravarNoBanco('oficios', [respOficio]);
+    if (erro) return { success: false, error: erro };
+    setOficiosState(prev => prev.map(x => x.id === id ? respOficio : x));
     registrarLog('RESPOSTA_OFICIO', 'oficios', id, { dataResp, protocolo, resumo });
     return { success: true };
-  }, [ehNucleo, minhaEscolaId, oficiosState, registrarLog]);
+  }, [ehNucleo, minhaEscolaId, oficiosState, registrarLog, gravarNoBanco]);
 
   const salvarUsuario = useCallback(async (dados: Partial<Profile>) => {
     try {
@@ -854,13 +991,23 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setProfilesState(prev => prev.some(p => p.id === salvo.id) ? prev.map(p => p.id === salvo.id ? salvo : p) : [...prev, salvo]);
       // Professor(a) de AEE com login: garante o cadastro correspondente em Profissionais da escola,
       // para que possa ser indicado(a) como professor(a) do aluno e da turma.
-      setProfissionaisState(prev => vincularProfessorAoUsuario(prev, salvo));
+      const antes = profissionaisRef.current;
+      const depois = vincularProfessorAoUsuario(antes, salvo);
+      const mudados = depois.filter(p => !antes.includes(p));
+      if (mudados.length) {
+        const erroVinculo = await gravarNoBanco('profissionais', mudados);
+        if (erroVinculo) {
+          registrarLog(dados.id ? 'ATUALIZACAO_USUARIO' : 'CRIACAO_USUARIO', 'profiles', salvo.id, { nome: salvo.nome, email: salvo.email, papel: salvo.papel });
+          return { success: false, id: salvo.id, error: `O usuário foi salvo, mas o vínculo com o cadastro de Professor(a) de AEE não foi gravado. Abra o usuário e clique em salvar de novo. (${erroVinculo})` };
+        }
+      }
+      setProfissionaisState(depois);
       registrarLog(dados.id ? 'ATUALIZACAO_USUARIO' : 'CRIACAO_USUARIO', 'profiles', salvo.id, { nome: salvo.nome, email: salvo.email, papel: salvo.papel });
       return { success: true, id: salvo.id };
     } catch (e: any) {
       return { success: false, error: e?.message || 'Não foi possível salvar o usuário.' };
     }
-  }, [registrarLog]);
+  }, [registrarLog, gravarNoBanco]);
 
   const alternarStatusUsuario = useCallback(async (id: string) => {
     if (id === currentUser.id) return { success: false, error: 'Você não pode desativar seu próprio usuário atualmente conectado.' };
@@ -926,7 +1073,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const profs = [...profissionaisState];
     const alunos = [...alunosState];
     const mesma = (a?: string, b?: string) => normalizarNome(a || '') === normalizarNome(b || '');
-    let total = 0;
+    const tocados: { id: string; nome: string; codigo: string }[] = [];
 
     for (const linha of linhasValidadas.filter((r: any) => r.valida)) {
       const { escola_nome, turma_nome, professor_nome, acompanhante_nome, ...dados } = linha.normalized;
@@ -984,22 +1131,68 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const idx = alunos.findIndex(x => x.codigo.toLowerCase() === String(dados.codigo).toLowerCase() && (ehNucleo || x.escola_id === escolaId));
       if (idx >= 0) {
         alunos[idx] = { ...alunos[idx], ...preenchidos, ...vinculos, ativo: true, updated_by: currentUser.id, updated_at: agora } as Aluno;
+        tocados.push({ id: alunos[idx].id, nome: alunos[idx].nome, codigo: String(alunos[idx].codigo || '') });
       } else {
         alunos.unshift({
           ciclo: 1, serie: '', cid: '', numero_processo: '', observacoes: '', turma_id: null, professor_aee_id: null, acompanhante_id: null,
           ...dados, ...vinculos,
           id: generateUUID(), ativo: true, created_by: currentUser.id, updated_by: currentUser.id, created_at: agora, updated_at: agora,
         } as Aluno);
+        tocados.push({ id: alunos[0].id, nome: alunos[0].nome, codigo: String(alunos[0].codigo || '') });
       }
-      total++;
+    }
+    if (!tocados.length) return { success: false, totalImportados: 0, error: 'Nenhuma linha válida.' };
+    // o mesmo aluno pode aparecer duas vezes na planilha: conta uma vez só
+    const unicos = [...new Map(tocados.map(t => [t.id, t])).values()];
+
+    // Grava no banco ANTES de mostrar como importado: escolas, turmas e profissionais primeiro (os alunos dependem deles)
+    const enviarLote = async <T extends { id: string }>(modulo: 'escolas' | 'turmas' | 'profissionais' | 'alunos', registros: T[]) => {
+      const falhas = new Map<string, string>();
+      for (let i = 0; i < registros.length; i += 200) {
+        const lote = registros.slice(i, i + 200);
+        try {
+          const r = await dbSync(modulo, lote, []);
+          r.errors?.forEach(e => falhas.set(e.id, /duplicad/i.test(e.error)
+            ? 'Código/matrícula já existe no sistema (pode estar em outra escola).'
+            : e.error));
+        } catch (e: any) {
+          lote.forEach(x => falhas.set(x.id, e?.status ? (e.message || 'Erro no servidor.') : 'Sem conexão com o servidor.'));
+        }
+      }
+      sincRef.current[modulo].marcarSalvos(registros.filter(x => !falhas.has(x.id)) as any);
+      return falhas;
+    };
+    // na tela fica só o que o banco confirmou; o que falhou volta a ser como era antes
+    const aplicar = <T extends { id: string }>(antes: T[], depois: T[], falhas: Map<string, string>) =>
+      depois.map(x => falhas.has(x.id) ? antes.find(o => o.id === x.id) : x).filter(Boolean) as T[];
+
+    const novasEscolas = escolas.filter(x => !escolasState.includes(x));
+    const novasTurmas = turmas.filter(x => !turmasState.includes(x));
+    const novosProfs = profs.filter(x => !profissionaisState.includes(x));
+    const falhaEsc = await enviarLote('escolas', novasEscolas);
+    const falhaTur = falhaEsc.size ? new Map(novasTurmas.map(t => [t.id, 'Escola não foi gravada.'])) : await enviarLote('turmas', novasTurmas);
+    const falhaProf = falhaEsc.size ? new Map(novosProfs.map(p => [p.id, 'Escola não foi gravada.'])) : await enviarLote('profissionais', novosProfs);
+    setEscolasState(aplicar(escolasState, escolas, falhaEsc));
+    setTurmasState(aplicar(turmasState, turmas, falhaTur));
+    setProfissionaisState(aplicar(profissionaisState, profs, falhaProf));
+    if (falhaEsc.size || falhaTur.size || falhaProf.size) {
+      const motivo = [...falhaEsc.values(), ...falhaTur.values(), ...falhaProf.values()][0];
+      return { success: false, totalImportados: 0, error: `Não foi possível gravar as escolas/turmas/professores da planilha (${motivo}). Nenhum aluno foi importado. Tente de novo.` };
     }
 
-    setEscolasState(escolas);
-    setTurmasState(turmas);
-    setProfissionaisState(profs);
-    setAlunosState(alunos);
-    registrarLog('IMPORTACAO_EXCEL', 'alunos', undefined, { total, data_hora: agora, arquivo: arquivoNome || '' });
-    return { success: total > 0, totalImportados: total, importadoEm: agora, error: total ? undefined : 'Nenhuma linha válida.' };
+    const alunosMudados = alunos.filter(x => !alunosState.includes(x));
+    const falhaAlunos = await enviarLote('alunos', alunosMudados);
+    setAlunosState(aplicar(alunosState, alunos, falhaAlunos));
+    const falhas = unicos.filter(t => falhaAlunos.has(t.id)).map(t => ({ nome: t.nome, codigo: t.codigo, motivo: falhaAlunos.get(t.id)! }));
+    const total = unicos.length - falhas.length;
+    registrarLog('IMPORTACAO_EXCEL', 'alunos', undefined, { total, falhas: falhas.length, data_hora: agora, arquivo: arquivoNome || '' });
+    return {
+      success: total > 0,
+      totalImportados: total,
+      importadoEm: agora,
+      falhas,
+      error: total ? undefined : `Nenhum aluno foi gravado. Motivo: ${falhas[0]?.motivo || 'erro desconhecido'}`,
+    };
   }, [ehNucleo, minhaEscolaId, ehProfessor, meuProfissionalId, currentUser.id, currentUser.nome, escolasState, turmasState, profissionaisState, alunosState, registrarLog]);
 
   const value = useMemo(() => ({
@@ -1043,6 +1236,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     excluirPEI,
     obterEstudoDeCaso,
     obterPEI,
+    carregarCompleto,
     salvarDocumento,
     excluirDocumento,
     salvarOficio,
@@ -1089,6 +1283,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     excluirPEI,
     obterEstudoDeCaso,
     obterPEI,
+    carregarCompleto,
     salvarDocumento,
     excluirDocumento,
     salvarOficio,

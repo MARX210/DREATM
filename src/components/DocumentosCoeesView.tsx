@@ -25,7 +25,7 @@ import {
   BookOpen, Trash2 } from 'lucide-react';
 
 export const DocumentosCoeesView: React.FC = () => {
-  const { alunos, escolas, estudosDeCaso, peis, currentUser, ehNucleo, excluirEstudoDeCaso } = useAppStore();
+  const { alunos, escolas, estudosDeCaso, peis, currentUser, ehNucleo, excluirEstudoDeCaso, carregarCompleto } = useAppStore();
 
   // Exclusão de estudo de caso (com confirmação)
   const [estudoParaExcluir, setEstudoParaExcluir] = useState<{ id: string; nome: string; status: string } | null>(null);
@@ -235,7 +235,7 @@ export const DocumentosCoeesView: React.FC = () => {
                           <div className="text-[10px] text-slate-500">{aluno?.codigo || 'Código'} • {estudo.identificacao.data_nascimento || 'N/I'}</div>
                         </td>
                         <td className="p-3.5">
-                          <div className="font-semibold text-slate-800">{escola?.nome || estudo.escola_1_matricula.nome_escola}</div>
+                          <div className="font-semibold text-slate-800">{escola?.nome || estudo.escola_1_matricula?.nome_escola || '—'}</div>
                           <div className="text-[10px] text-slate-500">{escola?.municipio || 'Altamira'} • {estudo.escola_1_matricula.ano_etapa || 'Turma'}</div>
                         </td>
                         <td className="p-3.5 whitespace-nowrap text-slate-700">
@@ -283,8 +283,11 @@ export const DocumentosCoeesView: React.FC = () => {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                const html = gerarHtmlEstudoDeCaso(estudo);
+                              onClick={async () => {
+                                let completo;
+                                try { completo = await carregarCompleto('estudos_de_caso', estudo.id); }
+                                catch (e: any) { alert(`Não foi possível abrir o estudo de caso para imprimir: ${e?.message || 'sem conexão'}. Tente de novo.`); return; }
+                                const html = gerarHtmlEstudoDeCaso(completo);
                                 const nomeAluno = aluno?.nome || estudo.identificacao.nome;
                                 imprimirHtml(html, `Estudo_de_Caso_${nomeAluno.replace(/\s+/g, '_')}`);
                               }}
@@ -410,7 +413,7 @@ export const DocumentosCoeesView: React.FC = () => {
                         </td>
                         <td className="p-3.5">
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 font-bold text-slate-700 text-[11px]">
-                            {pei.indicadores.length} indicador(es)
+                            {pei.indicadores?.length ?? pei.qtd_indicadores ?? 0} indicador(es)
                           </span>
                         </td>
                         <td className="p-3.5 whitespace-nowrap">
@@ -436,8 +439,11 @@ export const DocumentosCoeesView: React.FC = () => {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                const html = gerarHtmlPEI(pei);
+                              onClick={async () => {
+                                let completo;
+                                try { completo = await carregarCompleto('peis', pei.id); }
+                                catch (e: any) { alert(`Não foi possível abrir o PEI para imprimir: ${e?.message || 'sem conexão'}. Tente de novo.`); return; }
+                                const html = gerarHtmlPEI(completo);
                                 const nomeAluno = aluno?.nome || pei.identificacao.nome;
                                 imprimirHtml(html, `PEI_${nomeAluno.replace(/\s+/g, '_')}`);
                               }}

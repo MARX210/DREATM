@@ -468,6 +468,8 @@ export interface EstudoDeCaso {
 
   created_by?: string;
   updated_at?: string;
+  /** true = só o resumo carregado no login; o documento completo vem ao abrir (ver carregarCompleto) */
+  _resumo?: boolean;
 }
 
 // ----------------------------------------------------------------------------
@@ -545,6 +547,10 @@ export interface PEIOfficial {
 
   created_by?: string;
   updated_at?: string;
+  /** true = só o resumo carregado no login; o documento completo vem ao abrir (ver carregarCompleto) */
+  _resumo?: boolean;
+  /** quantidade de indicadores (vem no resumo, sem a lista completa) */
+  qtd_indicadores?: number;
 }
 
 // Tipos de documento do aluno, na ordem exibida no cadastro (Laudo, Estudo de Caso, PAEE e PEI primeiro)
