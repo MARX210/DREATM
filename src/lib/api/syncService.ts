@@ -1,5 +1,5 @@
 import { api } from './client';
-import { AuditLogItem, Profile } from '../../types';
+import { AuditLogItem, Profile, AnoLetivoConfig, ConfirmacaoEgressos } from '../../types';
 
 // Utilitário para gerar UUID v4
 export function generateUUID(): string {
@@ -16,6 +16,7 @@ export interface BootstrapData {
   escolas: any[]; profissionais: any[]; turmas: any[]; alunos: any[]; pdis: any[];
   estudos_de_caso: any[]; peis: any[]; documentos: any[]; oficios: any[];
   auditLogs: AuditLogItem[];
+  config?: { ano_letivo: AnoLetivoConfig; egressos_confirmados: ConfirmacaoEgressos[] };
 }
 
 export const fetchBootstrap = () => api<BootstrapData>('bootstrap');

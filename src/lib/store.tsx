@@ -14,7 +14,11 @@ import {
   AuditLogItem,
   PapelUsuario,
   EstudoDeCaso,
-  PEIOfficial
+  PEIOfficial,
+  AnoLetivoConfig,
+  ConfirmacaoEgressos,
+  DestinoRematricula,
+  Rematricula
 } from '../types';
 import { calcularStatusAtendimento, calcularPeiPendente, temPeiVigente, calcularIdade, temAcompanhante } from './status';
 import {
@@ -26,7 +30,7 @@ import {
   generateUUID,
   dbSync,
 } from './api/syncService';
-import { api } from './api/client';
+import { api, ApiError } from './api/client';
 import { useEntitySync, temAlteracoesPendentes } from './api/useEntitySync';
 
 // Perfil "vazio" usado apenas antes do login (nunca concede acesso a nada)
@@ -91,6 +95,19 @@ interface AppStoreContextType {
   registrarLog: (acao: string, tabela: string, registroId?: string, detalhes?: Record<string, unknown>) => void;
   importarAlunosEmLote: (linhasValidadas: any[], arquivoNome?: string) => Promise<{ success: boolean; totalImportados: number; importadoEm?: string; error?: string; falhas?: { nome: string; codigo: string; motivo: string }[] }>;
 
+  // Ano letivo, rematrícula e egressos
+  anoLetivo: AnoLetivoConfig;
+  confirmacoesEgressos: ConfirmacaoEgressos[];
+  /** Alunos do escopo do usuário, inclusive egressos e quem saiu (ativos e inativos) */
+  alunosEscopoTodos: Aluno[];
+  confirmarRematricula: (itens: { alunoId: string; destino: DestinoRematricula; turma_id?: string | null; turno?: string }[]) => Promise<{ success: boolean; error?: string; total?: number; lote?: string }>;
+  desfazerRematricula: (lote: string) => Promise<{ success: boolean; error?: string }>;
+  salvarDatasAnoLetivo: (virada: string, prazo: string, confirmarAgora?: boolean) => Promise<{ success: boolean; error?: string; precisaConfirmar?: boolean }>;
+  confirmarDownloadEgressos: (anoConclusao: number) => Promise<{ success: boolean; error?: string }>;
+  registrarDownloadEgressos: (alunoIds: string[], tipo: 'dossie' | '2via') => Promise<{ success: boolean; error?: string }>;
+  restaurarEgresso: (alunoId: string, motivo: string) => Promise<{ success: boolean; error?: string }>;
+  recarregarDados: () => Promise<void>;
+
   // Estado da conexão com o banco (Neon)
   carregando: boolean;
   syncErro: string | null;
@@ -141,6 +158,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [oficiosState, setOficiosState] = useState<Oficio[]>([]);
   const [documentosState, setDocumentosState] = useState<DocumentoAluno[]>([]);
   const [auditLogsState, setAuditLogsState] = useState<AuditLogItem[]>([]);
+  const [anoLetivoConfig, setAnoLetivoConfig] = useState<AnoLetivoConfig | null>(null);
+  const [confirmacoesEgressos, setConfirmacoesEgressos] = useState<ConfirmacaoEgressos[]>([]);
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [currentUserId, setCurrentUserId] = useState<string>('');
@@ -160,6 +179,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setOficiosState(d.oficios as Oficio[]);
     setDocumentosState(d.documentos as DocumentoAluno[]);
     setAuditLogsState(d.auditLogs);
+    setAnoLetivoConfig(d.config?.ano_letivo ?? null);
+    setConfirmacoesEgressos(d.config?.egressos_confirmados ?? []);
     setCurrentUserId(d.user.id);
     setIsAuthenticated(true);
     setSyncErro(null);
@@ -273,6 +294,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return escolasState.find(e => e.id === minhaEscolaId) || null;
   }, [escolasState, minhaEscolaId]);
 
+  // Ano letivo em andamento (definido pelo Núcleo; antes da primeira carga usa o ano do calendário)
+  const anoLetivo: AnoLetivoConfig = useMemo(() => anoLetivoConfig ?? (() => {
+    const hoje = new Date(); const y = hoje.getFullYear(); const ini = hoje.getMonth() >= 1 ? y : y - 1;
+    const iso = `${y}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+    return { atual: ini, para_ano: ini + 1, virada: `${ini + 1}-02-01`, prazo_egressos: `${ini + 1}-02-01`, aplicada_em: null, hoje: iso, dias_lixeira: 30 };
+  })(), [anoLetivoConfig]);
+  const anoLetivoAtual = anoLetivo.atual;
+
   const registrarLog = useCallback((acao: string, tabela: string, registroId?: string, detalhes?: Record<string, unknown>) => {
     const novoLog: AuditLogItem = {
       id: generateUUID(),
@@ -349,7 +378,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     return baseAlunos.map(a => {
       const status_atendimento = calcularStatusAtendimento(a);
-      const pei_pendente = calcularPeiPendente(a, peisState);
+      const pei_pendente = calcularPeiPendente(a, peisState, anoLetivoAtual);
       const idade_calculada = calcularIdade(a.data_nascimento, a.idade_informada);
 
       return {
@@ -358,7 +387,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         tem_acompanhante: temAcompanhante(a),
         status_atendimento,
         pei_pendente,
-        pei_vigente: temPeiVigente(a.id, peisState),
+        pei_vigente: temPeiVigente(a.id, peisState, anoLetivoAtual),
         escola_nome: escolaMap.get(a.escola_id) || 'Escola não identificada',
         escola_municipio: escolaMuniMap.get(a.escola_id) || 'Altamira',
         turma_nome: a.turma_id ? turmaMap.get(a.turma_id) || 'Sem Turma' : 'Sem Turma',
@@ -368,7 +397,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         idade_calculada,
       };
     });
-  }, [alunosState, ehNucleo, minhaEscolaId, escolasState, turmasState, profissionaisState, peisState, ehProfessor, meuProfissionalId]);
+  }, [alunosState, ehNucleo, minhaEscolaId, escolasState, turmasState, profissionaisState, peisState, ehProfessor, meuProfissionalId, anoLetivoAtual]);
 
   // Operações de CRUD
   const salvarAluno = useCallback(async (dados: Partial<Aluno>) => {
@@ -799,7 +828,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...(dados as PEIOfficial),
         id: novoId,
         status: dados.status || 'rascunho',
-        ano_letivo: dados.ano_letivo || new Date().getFullYear(),
+        ano_letivo: dados.ano_letivo || anoLetivoAtual,
         data_elaboracao: dados.data_elaboracao || new Date().toISOString().split('T')[0],
         created_by: currentUser.id,
         updated_at: now,
@@ -810,7 +839,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       registrarLog('CRIACAO_PEI', 'peis', novoId, { aluno_id: dados.aluno_id });
       return { success: true, id: novoId };
     }
-  }, [currentUser.id, registrarLog, peisState, gravarNoBanco]);
+  }, [currentUser.id, registrarLog, peisState, gravarNoBanco, anoLetivoAtual]);
 
   const excluirPEI = useCallback(async (id: string) => {
     const erro = await gravarNoBanco('peis', [], [id]);
@@ -1059,6 +1088,116 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setTimeout(() => { api('auth/logout', { method: 'POST', body: {} }).catch(() => {}).finally(limparSessaoLocal); }, 150);
   }, [currentUser.id, currentUser.email, registrarLog, limparSessaoLocal]);
 
+
+  // ================= Ano letivo, rematrícula e egressos =================
+  const alunosEscopoTodos = useMemo(() => {
+    if (ehNucleo) return alunosState;
+    return alunosState.filter(a => a.escola_id === minhaEscolaId
+      && (!ehProfessor || (meuProfissionalId !== null && a.professor_aee_id === meuProfissionalId)));
+  }, [alunosState, ehNucleo, minhaEscolaId, ehProfessor, meuProfissionalId]);
+
+  const recarregarDados = useCallback(async () => {
+    const d = await fetchBootstrap();
+    aplicarBootstrap(d);
+  }, [aplicarBootstrap]);
+
+  const confirmarRematricula = useCallback(async (itens: { alunoId: string; destino: DestinoRematricula; turma_id?: string | null; turno?: string }[]) => {
+    if (!itens.length) return { success: false, error: 'Nenhum aluno selecionado.' };
+    const lote = generateUUID(); const em = new Date().toISOString();
+    const atualizados: Aluno[] = [];
+    for (const it of itens) {
+      const a = alunosRef.current.find(x => x.id === it.alunoId);
+      if (!a) continue;
+      if (!ehNucleo && a.escola_id !== minhaEscolaId) continue;
+      const anoDoAluno = Number(a.ano_letivo) || anoLetivoAtual;
+      const anterior = a.rematricula?.aplicada ? a.rematricula : undefined;
+      const rem: Rematricula & { anterior?: Rematricula } = {
+        para_ano: anoDoAluno + 1, destino: it.destino, por_id: currentUser.id, por_nome: currentUser.nome, em, lote,
+        turma_id: it.turma_id ?? null, ...(it.turno ? { turno: it.turno } : {}), ...(anterior ? { anterior } : {}),
+      };
+      atualizados.push({ ...a, rematricula: rem, updated_by: currentUser.id, updated_at: em });
+    }
+    if (!atualizados.length) return { success: false, error: 'Nenhum aluno válido para rematricular.' };
+    let gravados = 0;
+    for (let i = 0; i < atualizados.length; i += 200) {
+      const parte = atualizados.slice(i, i + 200);
+      const erro = await gravarNoBanco('alunos', parte);
+      if (erro) {
+        const ok = new Map(atualizados.slice(0, gravados).map(u => [u.id, u]));
+        if (gravados) setAlunosState(prev => prev.map(x => ok.get(x.id) || x));
+        return { success: false, error: gravados ? `${gravados} aluno(s) foram rematriculados, mas o restante não: ${erro}` : erro };
+      }
+      gravados += parte.length;
+    }
+    const mapa = new Map(atualizados.map(u => [u.id, u]));
+    setAlunosState(prev => prev.map(x => mapa.get(x.id) || x));
+    registrarLog('REMATRICULA', 'alunos', undefined, { quantidade: atualizados.length, lote, para_ano: atualizados[0].rematricula?.para_ano });
+    // rematrícula atrasada (o ano novo já começou): o servidor aplica na hora
+    if (atualizados.some(u => Number(u.rematricula?.para_ano) <= anoLetivoAtual)) {
+      try { await api('rematricula/processar', { method: 'POST', body: {} }); await recarregarDados(); } catch { /* aplica no próximo acesso */ }
+    }
+    return { success: true, total: atualizados.length, lote };
+  }, [ehNucleo, minhaEscolaId, anoLetivoAtual, currentUser.id, currentUser.nome, gravarNoBanco, registrarLog, recarregarDados]);
+
+  const desfazerRematricula = useCallback(async (lote: string) => {
+    const doLote = alunosRef.current.filter(a => a.rematricula?.lote === lote && !a.rematricula?.aplicada);
+    if (!doLote.length) return { success: false, error: 'Não há nada para desfazer (a virada do ano letivo pode já ter acontecido).' };
+    const agora = new Date().toISOString();
+    const revertidos = doLote.map(a => {
+      const { rematricula, ...resto } = a;
+      const anterior = (rematricula as any)?.anterior as Rematricula | undefined;
+      return { ...resto, ...(anterior ? { rematricula: anterior } : {}), updated_at: agora } as Aluno;
+    });
+    const erro = await gravarNoBanco('alunos', revertidos);
+    if (erro) return { success: false, error: erro };
+    const mapa = new Map(revertidos.map(u => [u.id, u]));
+    setAlunosState(prev => prev.map(x => mapa.get(x.id) || x));
+    registrarLog('REMATRICULA_DESFEITA', 'alunos', undefined, { quantidade: revertidos.length, lote });
+    return { success: true };
+  }, [gravarNoBanco, registrarLog]);
+
+  const salvarDatasAnoLetivo = useCallback(async (virada: string, prazo: string, confirmarAgora = false) => {
+    try {
+      const r = await api<{ ano_letivo: AnoLetivoConfig }>('ano-letivo/datas', { method: 'POST', body: { virada, prazo_egressos: prazo, confirmar_agora: confirmarAgora } });
+      const virou = r.ano_letivo.atual !== anoLetivoAtual;
+      setAnoLetivoConfig(r.ano_letivo);
+      if (virou) await recarregarDados();
+      return { success: true };
+    } catch (e: any) {
+      if (e instanceof ApiError && e.status === 409) return { success: false, precisaConfirmar: true, error: e.message };
+      return { success: false, error: e?.message || 'Não foi possível salvar as datas.' };
+    }
+  }, [anoLetivoAtual, recarregarDados]);
+
+  const confirmarDownloadEgressos = useCallback(async (anoConclusao: number) => {
+    try {
+      const r = await api<{ confirmacao: ConfirmacaoEgressos }>('egressos/confirmar', { method: 'POST', body: { ano_conclusao: anoConclusao } });
+      setConfirmacoesEgressos(prev => [...prev.filter(c => !(c.escola_id === r.confirmacao.escola_id && c.ano_conclusao === anoConclusao)), r.confirmacao]);
+      return { success: true };
+    } catch (e: any) { return { success: false, error: e?.message || 'Não foi possível confirmar.' }; }
+  }, []);
+
+  const registrarDownloadEgressos = useCallback(async (alunoIds: string[], tipo: 'dossie' | '2via') => {
+    try {
+      const r = await api<{ em: string }>('egressos/download', { method: 'POST', body: { aluno_ids: alunoIds, tipo } });
+      const ids = new Set(alunoIds);
+      const novos = alunosRef.current.filter(a => ids.has(a.id)).map(a => ({ ...a, egresso_download: { ...(a.egresso_download || {}), [tipo]: r.em, por: currentUser.nome } }));
+      sincRef.current.alunos.marcarSalvos(novos);
+      const mapa = new Map(novos.map(u => [u.id, u]));
+      setAlunosState(prev => prev.map(x => mapa.get(x.id) || x));
+      return { success: true };
+    } catch (e: any) { return { success: false, error: e?.message || 'Não foi possível registrar o download.' }; }
+  }, [currentUser.nome]);
+
+  const restaurarEgresso = useCallback(async (alunoId: string, motivo: string) => {
+    try {
+      const r = await api<{ aluno: Aluno }>('egressos/restaurar', { method: 'POST', body: { aluno_id: alunoId, motivo } });
+      sincRef.current.alunos.marcarSalvos([r.aluno]);
+      setAlunosState(prev => prev.map(x => x.id === alunoId ? r.aluno : x));
+      return { success: true };
+    } catch (e: any) { return { success: false, error: e?.message || 'Não foi possível restaurar.' }; }
+  }, []);
+
   const importarAlunosEmLote = useCallback(async (linhasValidadas: any[], arquivoNome?: string) => {
     // Núcleo importa para qualquer escola. Usuário de escola importa só para a escola dele;
     // o(a) Professor(a) de AEE importa e os alunos ficam vinculados a ele(a).
@@ -1247,6 +1386,16 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     excluirUsuario,
     registrarLog,
     importarAlunosEmLote,
+    anoLetivo,
+    confirmacoesEgressos,
+    alunosEscopoTodos,
+    confirmarRematricula,
+    desfazerRematricula,
+    salvarDatasAnoLetivo,
+    confirmarDownloadEgressos,
+    registrarDownloadEgressos,
+    restaurarEgresso,
+    recarregarDados,
   }), [
     isAuthenticated,
     login,
@@ -1294,6 +1443,16 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     excluirUsuario,
     registrarLog,
     importarAlunosEmLote,
+    anoLetivo,
+    confirmacoesEgressos,
+    alunosEscopoTodos,
+    confirmarRematricula,
+    desfazerRematricula,
+    salvarDatasAnoLetivo,
+    confirmarDownloadEgressos,
+    registrarDownloadEgressos,
+    restaurarEgresso,
+    recarregarDados,
     carregando,
     syncErro,
   ]);

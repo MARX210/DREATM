@@ -207,6 +207,141 @@ const lerTokenReset = (t: string): { uid: string; rid: string } | null => {
 };
 
 // ---------- handler ----------
+
+// ---------- ano letivo, rematrícula e egressos ----------
+// Configuração da regional (datas definidas pelo Núcleo). Tabela criada sozinha no primeiro uso.
+const DATA_ISO_T = /^\d{4}-\d{2}-\d{2}$/;
+let configOk = false;
+const garantirConfig = async () => {
+  if (configOk) return;
+  await sql()`CREATE TABLE IF NOT EXISTS app_config (chave text PRIMARY KEY, valor jsonb NOT NULL DEFAULT '{}'::jsonb, updated_at timestamptz NOT NULL DEFAULT now())`;
+  configOk = true;
+};
+/** Data de hoje (AAAA-MM-DD) no fuso do Pará. */
+// AEE_HOJE_TESTE: só para testes locais (simular datas). Não configurar na Vercel.
+const hojeBR = () => (DATA_ISO_T.test(process.env.AEE_HOJE_TESTE || '') ? process.env.AEE_HOJE_TESTE as string : null) || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const somaDias = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const DIAS_LIXEIRA = 30;
+const DESTINOS = ['sobe', 'reprovou', 'concluiu', 'transferido', 'evadido', 'saiu'];
+type AnoLetivo = { atual: number; para_ano: number; virada: string; prazo_egressos: string; aplicada_em: string | null };
+const lerAnoLetivo = async (): Promise<AnoLetivo> => {
+  await garantirConfig();
+  let v: any = (await sql()`SELECT valor FROM app_config WHERE chave='ano_letivo'`)[0]?.valor;
+  if (!v) {
+    // primeiro uso: grava o ano letivo em andamento (o ano escolar começa em fevereiro)
+    const h = hojeBR(); const y = Number(h.slice(0, 4)); const ini = h.slice(5, 7) >= '02' ? y : y - 1;
+    const padrao = { atual: ini, para_ano: ini + 1, virada: `${ini + 1}-02-01`, prazo_egressos: `${ini + 1}-02-01`, aplicada_em: null };
+    await sql()`INSERT INTO app_config(chave,valor) VALUES('ano_letivo',${JSON.stringify(padrao)}::jsonb) ON CONFLICT (chave) DO NOTHING`;
+    v = (await sql()`SELECT valor FROM app_config WHERE chave='ano_letivo'`)[0]?.valor || padrao;
+  }
+  const atual = Number(v.atual) || Number(hojeBR().slice(0, 4));
+  return {
+    atual,
+    para_ano: Number(v.para_ano) || atual + 1,
+    virada: DATA_ISO.test(v.virada) ? v.virada : `${atual + 1}-02-01`,
+    prazo_egressos: DATA_ISO.test(v.prazo_egressos) ? v.prazo_egressos : `${atual + 1}-02-01`,
+    aplicada_em: v.aplicada_em || null,
+  };
+};
+const gravarAnoLetivo = (c: AnoLetivo) => sql()`INSERT INTO app_config(chave,valor) VALUES('ano_letivo',${JSON.stringify(c)}::jsonb)
+  ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, updated_at=now()`;
+const atualizarAlunos = (itens: { id: string; data: any }[]) => itens.length ? sql()`
+  UPDATE app_records a SET data=x.data, updated_at=now()
+  FROM jsonb_to_recordset(${JSON.stringify(itens)}::jsonb) AS x(id text, data jsonb)
+  WHERE a.module='alunos' AND a.id=x.id` : Promise.resolve([]);
+
+/** Aplica as rematrículas confirmadas cujo ano já começou (pré-matrícula → matrícula). Idempotente. */
+const aplicarRematriculas = async (anoAtual: number, prazoEgressos: string) => {
+  const rows: any[] = await sql()`SELECT id,data FROM app_records WHERE module='alunos'
+    AND data ? 'rematricula' AND (data#>>'{rematricula,para_ano}')::int <= ${anoAtual}
+    AND coalesce(data#>>'{rematricula,aplicada}','false') <> 'true'`;
+  const agora = new Date().toISOString();
+  const itens = rows.map(r => {
+    const d = { ...r.data }; const rem = { ...(d.rematricula || {}) };
+    const para = Number(rem.para_ano);
+    rem.aplicada = true; rem.aplicada_em = agora; d.rematricula = rem;
+    if (rem.destino === 'sobe' || rem.destino === 'reprovou') {
+      d.ciclo = rem.destino === 'sobe' ? Math.min(3, (Number(d.ciclo) || 1) + 1) : (Number(d.ciclo) || 3);
+      d.ano_letivo = para;
+      d.turma_id = rem.turma_id || null;
+      if (rem.turno) d.turno = rem.turno;
+    } else if (rem.destino === 'concluiu') {
+      d.ativo = false;
+      d.egresso = { ano_conclusao: para - 1, prazo: prazoEgressos, em: agora };
+    } else if (DESTINOS.includes(rem.destino)) {
+      d.ativo = false;
+      d.saida = { motivo: rem.destino, ano: para - 1, em: agora };
+    }
+    d.updated_at = agora;
+    return { id: r.id, data: d };
+  });
+  for (let i = 0; i < itens.length; i += 200) await atualizarAlunos(itens.slice(i, i + 200));
+  return itens.length;
+};
+
+/** Apaga de vez alunos egressos com tudo o que é deles (estudos, PEIs, anexos) e tira o nome do log. */
+const apagarEgressos = async (ids: string[], motivo: string) => {
+  if (!ids.length) return;
+  const docs: any[] = await sql()`SELECT escola_id,data FROM app_records WHERE module='documentos' AND data->>'aluno_id' = ANY(${ids}::text[])`;
+  const paths = docs.map(r => String(r.data?.storage_path || '')).filter((sp, i) => sp.startsWith(`alunos/${docs[i].escola_id}/`) && !sp.includes('..'));
+  try { if (paths.length) await del(paths, { token: blobToken() }); } catch (e: any) { console.error('del blob egressos', e?.message); }
+  await sql()`DELETE FROM app_records WHERE module IN ('estudos_de_caso','peis','pdis','documentos') AND data->>'aluno_id' = ANY(${ids}::text[])`;
+  await sql()`DELETE FROM app_records WHERE module='alunos' AND id = ANY(${ids}::text[])`;
+  await sql()`UPDATE audit_log SET detalhes = (coalesce(detalhes,'{}'::jsonb) - 'nome' - 'codigo') || '{"anonimizado":true}'::jsonb
+    WHERE registro_id = ANY(${ids}::text[]) OR detalhes->>'aluno_id' = ANY(${ids}::text[])`;
+  await audit(null, 'EXCLUSAO_EGRESSOS', 'alunos', null, { quantidade: ids.length, motivo });
+};
+
+/** Prazo dos egressos: lixeira para quem não confirmou o download; apaga quem confirmou e quem venceu a lixeira. */
+const processarEgressos = async (cfg: AnoLetivo) => {
+  const hoje = hojeBR();
+  const rows: any[] = await sql()`SELECT id,escola_id,data FROM app_records WHERE module='alunos'
+    AND coalesce(data->>'ativo','true')='false' AND data ? 'egresso'`;
+  if (!rows.length) return;
+  const confs: any[] = await sql()`SELECT chave FROM app_config WHERE chave LIKE 'egressos:%'`;
+  const confirmadas = new Set(confs.map(c => String(c.chave)));
+  const apagar: string[] = []; const paraLixeira: { id: string; data: any }[] = [];
+  for (const r of rows) {
+    const e = r.data.egresso || {};
+    const prazo = Number(e.ano_conclusao) === cfg.atual - 1 ? cfg.prazo_egressos : (DATA_ISO.test(e.prazo) ? e.prazo : cfg.prazo_egressos);
+    if (hoje < prazo) continue;
+    if (confirmadas.has(`egressos:${r.escola_id}:${e.ano_conclusao}`)) { apagar.push(r.id); continue; }
+    if (!e.lixeira_desde) { paraLixeira.push({ id: r.id, data: { ...r.data, egresso: { ...e, lixeira_desde: prazo } } }); continue; }
+    if (hoje >= somaDias(e.lixeira_desde, DIAS_LIXEIRA)) apagar.push(r.id);
+  }
+  if (paraLixeira.length) { await atualizarAlunos(paraLixeira); await audit(null, 'EGRESSOS_LIXEIRA', 'alunos', null, { quantidade: paraLixeira.length }); }
+  if (apagar.length) await apagarEgressos(apagar, 'prazo dos egressos');
+};
+
+/** Rotina anual (roda sozinha ao entrar no sistema, no máximo a cada 10 minutos por servidor). */
+let ultimaManutencao = 0;
+const manutencaoAnual = async (forcar = false) => {
+  if (!forcar && Date.now() - ultimaManutencao < 10 * 60 * 1000) return;
+  ultimaManutencao = Date.now();
+  let cfg = await lerAnoLetivo();
+  if (hojeBR() >= cfg.virada && cfg.atual < cfg.para_ano) {
+    const antigo = cfg.atual;
+    const novo: AnoLetivo = {
+      atual: cfg.para_ano, para_ano: cfg.para_ano + 1,
+      virada: somaDias(cfg.virada, 365), prazo_egressos: cfg.prazo_egressos, aplicada_em: new Date().toISOString(),
+    };
+    // só um servidor vira o ano (a troca só acontece se o ano gravado ainda for o antigo)
+    const virou: any[] = await sql()`INSERT INTO app_config(chave,valor) VALUES('ano_letivo',${JSON.stringify(novo)}::jsonb)
+      ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, updated_at=now()
+      WHERE coalesce((app_config.valor->>'atual')::int, ${antigo}) = ${antigo} RETURNING chave`;
+    if (virou.length) {
+      // quem não foi rematriculado continua no ano anterior (aparece como rematrícula atrasada)
+      await sql()`UPDATE app_records SET data = data || jsonb_build_object('ano_letivo', ${antigo}::int)
+        WHERE module='alunos' AND coalesce(data->>'ativo','true')='true' AND NOT (data ? 'ano_letivo')`;
+      await audit(null, 'VIRADA_ANO_LETIVO', 'config', null, { de: antigo, para: novo.atual });
+    }
+    cfg = await lerAnoLetivo();
+  }
+  if (cfg.aplicada_em) await aplicarRematriculas(cfg.atual, cfg.prazo_egressos);
+  await processarEgressos(cfg);
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin');
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -319,6 +454,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // ----- carga inicial (já filtrada pelo perfil: equivale ao RLS do original) -----
     if (path[0] === 'bootstrap' && req.method === 'GET') {
       const nucleo = isNucleo(user);
+      try { await manutencaoAnual(); } catch (e: any) { console.error('manutencao anual', e?.message); }
+      const anoLetivo = await lerAnoLetivo();
+      const confEg: any[] = nucleo
+        ? await sql()`SELECT chave,valor FROM app_config WHERE chave LIKE 'egressos:%'`
+        : await sql()`SELECT chave,valor FROM app_config WHERE chave LIKE ${'egressos:' + user.escola_id + ':%'}`;
       const rows: any[] = nucleo
         ? await sql()`SELECT module,id,CASE
             WHEN module='estudos_de_caso' THEN jsonb_strip_nulls(jsonb_build_object('_resumo',true,'aluno_id',data->'aluno_id','escola_id',data->'escola_id','status',data->'status','data_preenchimento',data->'data_preenchimento','updated_at',data->'updated_at','created_by',data->'created_by',
@@ -353,6 +493,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const logs: any[] = [];
       return json(res, 200, {
         user: publicUser(user), profiles: users.map(publicUser), ...out,
+        config: {
+          ano_letivo: { ...anoLetivo, hoje: hojeBR(), dias_lixeira: DIAS_LIXEIRA },
+          egressos_confirmados: confEg.map(c => { const [, escola_id, ano] = String(c.chave).split(':'); return { escola_id, ano_conclusao: Number(ano), ...c.valor }; }),
+        },
         auditLogs: logs.map(l => ({ id: String(l.id), user_id: l.user_id || '', user_nome: l.user_nome || 'Sistema', acao: l.acao, tabela: l.tabela, registro_id: l.registro_id || undefined, detalhes: l.detalhes || undefined, created_at: l.created_at })),
       });
     }
@@ -384,8 +528,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return true;
       };
 
+      // campos que só o servidor muda (virada do ano, egressos): a cópia da tela nunca sobrescreve
+      const servidor = new Map<string, any>();
+      if (mod === 'alunos' && upserts.length) {
+        const ids = upserts.map(o => String(o?.id || ''));
+        const ex: any[] = await sql()`SELECT id, data->'rematricula' AS rem, data->'egresso' AS egresso, data->'saida' AS saida, data->'egresso_download' AS dl, data->'ano_letivo' AS ano FROM app_records WHERE module='alunos' AND id = ANY(${ids}::text[])`;
+        ex.forEach(r => servidor.set(r.id, r));
+      }
       const prepared: { id: string; escola_id: string | null; data: any }[] = [];
-      for (const o of upserts) {
+      for (let o of upserts) {
         const id = o && typeof o.id === 'string' ? o.id.slice(0, 80) : '';
         if (!id) { errors.push({ id: '?', error: 'Registro sem id.' }); continue; }
         const escola_id = mod === 'escolas' ? id : (typeof o.escola_id === 'string' && o.escola_id ? o.escola_id : null);
@@ -396,6 +547,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!permitido(id, o)) { errors.push({ id, error: 'Acesso negado: este aluno não está vinculado a você.' }); continue; }
         // trava de segurança: um resumo nunca pode substituir o documento completo no banco
         if (MODULOS_RESUMIDOS.includes(mod) && o._resumo) { errors.push({ id, error: 'O documento ainda não terminou de carregar. Feche, abra de novo e salve.' }); continue; }
+        const sv = servidor.get(id);
+        if (sv) {
+          const remNova = o.rematricula && Number(o.rematricula.para_ano) > Number(sv.rem?.para_ano || 0); // rematrícula do ano seguinte
+          if (sv.rem?.aplicada === true && o.rematricula?.aplicada !== true && !remNova) { errors.push({ id, error: 'Os dados deste aluno mudaram (virada do ano letivo). Recarregue a página e faça a alteração de novo.' }); continue; }
+          const { egresso: _e, saida: _s, egresso_download: _d, ...resto } = o;
+          o = { ...resto, ...(sv.egresso ? { egresso: sv.egresso } : {}), ...(sv.saida ? { saida: sv.saida } : {}), ...(sv.dl ? { egresso_download: sv.dl } : {}) };
+          if (sv.egresso) o.ativo = false;
+          if (o.ano_letivo === undefined && sv.ano !== null && sv.ano !== undefined) o.ano_letivo = sv.ano;
+        }
         prepared.push({ id, escola_id, data: o });
       }
 
@@ -447,6 +607,67 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const meus = await alunosDoProfessor(user);
       if (meus && !meus.alunos.has(String(rec.data?.aluno_id))) return json(res, 403, { error: 'Acesso negado: este aluno não está vinculado a você.' });
       return json(res, 200, { registro: { ...rec.data, id } });
+    }
+
+    // ----- ano letivo, rematrícula e egressos -----
+    if (path[0] === 'ano-letivo' && path[1] === 'datas' && req.method === 'POST') {
+      if (!isNucleo(user)) return json(res, 403, { error: 'Apenas o Núcleo define as datas da regional.' });
+      const virada = String(body.virada || ''); const prazo = String(body.prazo_egressos || '');
+      if (!DATA_ISO.test(virada) || !DATA_ISO.test(prazo)) return json(res, 400, { error: 'Datas inválidas.' });
+      const cfg = await lerAnoLetivo();
+      if (virada <= hojeBR() && !cfg.aplicada_em && cfg.atual < cfg.para_ano && virada < cfg.virada) {
+        // antecipar a virada para hoje ou antes aplica tudo agora: pede confirmação explícita
+        if (!body.confirmar_agora) return json(res, 409, { error: 'Esta data já chegou: ao salvar, a virada do ano letivo acontece imediatamente.', precisa_confirmar: true });
+      }
+      await gravarAnoLetivo({ ...cfg, virada, prazo_egressos: prazo });
+      await audit(user, 'DATAS_ANO_LETIVO', 'config', null, { virada, prazo_egressos: prazo });
+      await manutencaoAnual(true);
+      return json(res, 200, { ok: true, ano_letivo: { ...(await lerAnoLetivo()), hoje: hojeBR(), dias_lixeira: DIAS_LIXEIRA } });
+    }
+    if (path[0] === 'rematricula' && path[1] === 'processar' && req.method === 'POST') {
+      await manutencaoAnual(true);
+      return json(res, 200, { ok: true });
+    }
+    if (path[0] === 'egressos') {
+      const nucleo = isNucleo(user);
+      if (user.papel === 'professor_aee') return json(res, 403, { error: 'A área de egressos é da secretaria/direção da escola.' });
+      if (path[1] === 'confirmar' && req.method === 'POST') {
+        const ano = Number(body.ano_conclusao); const escolaId = nucleo ? String(body.escola_id || '') : user.escola_id;
+        if (!ano || !escolaId) return json(res, 400, { error: 'Pedido inválido.' });
+        const valor = { confirmado_por: user.nome, confirmado_por_id: user.id, em: new Date().toISOString() };
+        await garantirConfig();
+        await sql()`INSERT INTO app_config(chave,valor) VALUES(${`egressos:${escolaId}:${ano}`},${JSON.stringify(valor)}::jsonb)
+          ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, updated_at=now()`;
+        await audit(user, 'EGRESSOS_DOWNLOAD_CONFIRMADO', 'alunos', null, { escola_id: escolaId, ano_conclusao: ano });
+        return json(res, 200, { ok: true, confirmacao: { escola_id: escolaId, ano_conclusao: ano, ...valor } });
+      }
+      if (path[1] === 'download' && req.method === 'POST') {
+        const ids: string[] = Array.isArray(body.aluno_ids) ? body.aluno_ids.slice(0, 500).map(String) : [];
+        const tipo = body.tipo === '2via' ? '2via' : 'dossie';
+        if (!ids.length) return json(res, 400, { error: 'Nenhum aluno informado.' });
+        const rows: any[] = nucleo
+          ? await sql()`SELECT id,data FROM app_records WHERE module='alunos' AND id = ANY(${ids}::text[])`
+          : await sql()`SELECT id,data FROM app_records WHERE module='alunos' AND id = ANY(${ids}::text[]) AND escola_id=${user.escola_id}`;
+        const agora = new Date().toISOString();
+        const itens = rows.map(r => ({ id: r.id, data: { ...r.data, egresso_download: { ...(r.data.egresso_download || {}), [tipo]: agora, por: user.nome } } }));
+        await atualizarAlunos(itens);
+        await audit(user, tipo === '2via' ? 'EGRESSOS_2A_VIA' : 'EGRESSOS_DOSSIE', 'alunos', null, { quantidade: itens.length, aluno_ids: itens.map(i => i.id) });
+        return json(res, 200, { ok: true, em: agora });
+      }
+      if (path[1] === 'restaurar' && req.method === 'POST') {
+        if (!nucleo) return json(res, 403, { error: 'Apenas o Núcleo restaura egressos.' });
+        const id = String(body.aluno_id || ''); const motivo = String(body.motivo || '').trim().slice(0, 300);
+        if (!id || !motivo) return json(res, 400, { error: 'Informe o aluno e o motivo.' });
+        const r: any = (await sql()`SELECT id,data FROM app_records WHERE module='alunos' AND id=${id}`)[0];
+        if (!r || !r.data?.egresso) return json(res, 404, { error: 'Egresso não encontrado (pode já ter sido apagado).' });
+        const cfg = await lerAnoLetivo(); const agora = new Date().toISOString();
+        const { egresso, saida, ...resto } = r.data;
+        const data = { ...resto, ativo: true, ciclo: 3, ano_letivo: cfg.atual,
+          rematricula: { ...(r.data.rematricula || {}), destino: 'reprovou', aplicada: true, restaurado: { motivo, por: user.nome, em: agora } }, updated_at: agora };
+        await atualizarAlunos([{ id, data }]);
+        await audit(user, 'EGRESSO_RESTAURADO', 'alunos', id, { motivo, ano_conclusao: egresso?.ano_conclusao });
+        return json(res, 200, { ok: true, aluno: { ...data, id } });
+      }
     }
 
     // ----- auditoria enviada pelo front-end (o usuário é sempre o da sessão) -----

@@ -18,27 +18,22 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const config = STATUS_SEMAFORO_CONFIG[status] || STATUS_SEMAFORO_CONFIG.nao_se_aplica;
   const Icon = config.icon;
 
+  // pill com raio = altura/2 e ícone concêntrico (ver .pill em index.css)
   const sizeClasses = {
-    sm: 'text-[11px] px-2 py-0.5 gap-1',
-    md: 'text-xs px-2.5 py-1 gap-1.5',
-    lg: 'text-sm px-3 py-1.5 gap-2',
-  }[tamanho];
-
-  const iconSizes = {
-    sm: 'w-3 h-3',
-    md: 'w-3.5 h-3.5',
-    lg: 'w-4 h-4',
+    sm: 'pill pill-sm text-[11px]',
+    md: 'pill pill-sm text-xs',
+    lg: 'pill pill-md text-sm',
   }[tamanho];
 
   return (
     <span
       id={`status-badge-${status}`}
-      className={`inline-flex items-center font-medium rounded-full border whitespace-nowrap transition-colors ${config.badgeBg} ${config.badgeText} ${config.badgeBorder} ${sizeClasses} ${className}`}
+      className={`font-medium border transition-colors ${config.badgeBg} ${config.badgeText} ${config.badgeBorder} ${sizeClasses} ${className}`}
       title={config.descricao}
       role="status"
       aria-label={config.label}
     >
-      {mostrarIcone && <Icon className={`${iconSizes} flex-shrink-0`} aria-hidden="true" />}
+      {mostrarIcone && <Icon className="pill-icone" aria-hidden="true" />}
       <span>{config.label}</span>
     </span>
   );

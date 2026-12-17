@@ -143,6 +143,50 @@ export interface Aluno {
   updated_by?: string;
   created_at: string;
   updated_at: string;
+  /** Ano letivo em que o aluno está matriculado (vazio = ano letivo atual da regional) */
+  ano_letivo?: number;
+  /** Rematrícula (pré-matrícula para o próximo ano; o servidor aplica na virada do ano letivo) */
+  rematricula?: Rematricula;
+  /** Preenchido pelo servidor quando o aluno conclui o Ensino Médio */
+  egresso?: { ano_conclusao: number; prazo?: string; em?: string; lixeira_desde?: string };
+  /** Preenchido pelo servidor quando o aluno sai (transferido, evadido, saiu do AEE) */
+  saida?: { motivo: DestinoRematricula; ano: number; em?: string };
+  /** Registro dos downloads do dossiê (feito pelo servidor) */
+  egresso_download?: { dossie?: string; '2via'?: string; por?: string };
+}
+
+export type DestinoRematricula = 'sobe' | 'reprovou' | 'concluiu' | 'transferido' | 'evadido' | 'saiu';
+
+export interface Rematricula {
+  para_ano: number;
+  destino: DestinoRematricula;
+  por_id: string;
+  por_nome: string;
+  em: string;
+  /** Mesma confirmação (para desfazer em bloco) */
+  lote: string;
+  turma_id?: string | null;
+  turno?: string;
+  aplicada?: boolean;
+  aplicada_em?: string;
+  restaurado?: { motivo: string; por: string; em: string };
+}
+
+export interface AnoLetivoConfig {
+  atual: number;
+  para_ano: number;
+  virada: string;
+  prazo_egressos: string;
+  aplicada_em: string | null;
+  hoje: string;
+  dias_lixeira: number;
+}
+
+export interface ConfirmacaoEgressos {
+  escola_id: string;
+  ano_conclusao: number;
+  confirmado_por: string;
+  em: string;
 }
 
 export interface AlunoComStatus extends Aluno {

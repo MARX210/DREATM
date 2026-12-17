@@ -43,6 +43,7 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
   const { 
     obterPEI, 
     carregarCompleto,
+    anoLetivo,
     salvarPEI, 
     escolas, 
     currentUser, 
@@ -67,10 +68,10 @@ export const PEIModal: React.FC<PEIModalProps> = ({ aluno, isOpen, onClose }) =>
       id: '',
       aluno_id: aluno.id,
       escola_id: aluno.escola_id,
-      ano_letivo: new Date().getFullYear(),
+      ano_letivo: anoLetivo.atual,
       status: 'vigente',
       data_elaboracao: new Date().toISOString().split('T')[0],
-      periodo_execucao: `Ano Letivo ${new Date().getFullYear()} (1º e 2º Semestres)`,
+      periodo_execucao: `Ano Letivo ${anoLetivo.atual} (1º e 2º Semestres)`,
       identificacao: {
         nome: aluno.nome,
         idade: String(aluno.idade_calculada || aluno.idade_informada || ''),

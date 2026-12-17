@@ -23,7 +23,7 @@ interface PendenciasViewProps {
 }
 
 export const PendenciasView: React.FC<PendenciasViewProps> = ({ onGerarOficioComAlunos }) => {
-  const { alunos, ehNucleo, minhaEscola } = useAppStore();
+  const { alunos, ehNucleo, minhaEscola, anoLetivo } = useAppStore();
 
   const [abaDemanda, setAbaDemanda] = useState<'sem_professor' | 'sem_acompanhante' | 'pei_pendente'>('sem_professor');
   const [fichaId, setFichaId] = useState<string | null>(null);
@@ -168,7 +168,7 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({ onGerarOficioCom
             </span>
           </div>
           <div className="font-bold text-xs text-slate-900">PEI Pendente</div>
-          <div className="text-[10px] text-slate-500 mt-0.5">Sem PEI vigente em {new Date().getFullYear()}</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">Sem PEI vigente em {anoLetivo.atual}</div>
         </button>
       </div>
 
@@ -261,7 +261,7 @@ export const PendenciasView: React.FC<PendenciasViewProps> = ({ onGerarOficioCom
                       <td className="py-2.5 px-3 font-semibold text-red-600">
                         {abaDemanda === 'sem_professor' && 'Necessita lotação de Professor de AEE'}
                         {abaDemanda === 'sem_acompanhante' && 'Necessita designação de Acompanhante'}
-                        {abaDemanda === 'pei_pendente' && `Elaboração do PEI ${new Date().getFullYear()} pendente`}
+                        {abaDemanda === 'pei_pendente' && `Elaboração do PEI ${anoLetivo.atual} pendente`}
                       </td>
                       <td className="py-2.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <button

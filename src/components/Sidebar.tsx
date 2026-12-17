@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   FileCheck2,
   FileSpreadsheet,
+  CalendarClock,
   X
 } from 'lucide-react';
 
@@ -25,7 +26,8 @@ export type TelaAtiva =
   | 'pendencias' 
   | 'oficios' 
   | 'importar' 
-  | 'usuarios';
+  | 'usuarios'
+  | 'rematricula';
 
 interface SidebarProps {
   telaAtiva: TelaAtiva;
@@ -43,7 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpen = false,
   onClose
 }) => {
-  const { ehNucleo, currentUser, minhaEscola, alunos, estudosDeCaso, peis } = useAppStore();
+  const { ehNucleo, currentUser, minhaEscola, alunos, estudosDeCaso, peis, anoLetivo } = useAppStore();
 
   // Contagem de pendências ativas
   const totalPendencias = alunos.filter(a => a.status_atendimento !== 'ok' && a.status_atendimento !== 'nao_se_aplica').length;
@@ -101,6 +103,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: ehNucleo ? 'Ofícios' : 'Ofícios à DRE',
       descricao: ehNucleo ? 'À SEDUC/DEEI e recebidos das escolas' : 'Solicitações ao Núcleo da DRE Altamira',
       icone: FileText,
+      visivel: true,
+    },
+    {
+      id: 'rematricula' as TelaAtiva,
+      label: ehNucleo ? 'Rematrícula' : currentUser.papel === 'professor_aee' ? 'Rematrícula' : 'Rematrícula & Egressos',
+      descricao: ehNucleo ? 'Andamento das escolas, datas e lixeira' : 'Virada do ano e concluintes',
+      icone: CalendarClock,
       visivel: true,
     },
     {
@@ -224,7 +233,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="p-3 border-t border-slate-800 text-[11px] text-slate-400 bg-slate-950/40">
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-slate-300 font-medium">Ano Letivo 2026</span>
+            <span className="text-slate-300 font-medium">Ano Letivo {anoLetivo.atual}</span>
           </div>
           <div className="text-[10px] text-slate-500 leading-tight">
             AEE Conecta · © MV_NEXUS

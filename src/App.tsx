@@ -14,6 +14,7 @@ import { ImportarView } from './components/ImportarView';
 import { UsuariosView } from './components/UsuariosView';
 import { DocumentosCoeesView } from './components/DocumentosCoeesView';
 import { ModalImpressaoDocumento } from './components/ModalImpressaoDocumento';
+import { RematriculaView, AvisoEgressosDiario } from './components/RematriculaView';
 import { StatusAtendimento } from './types';
 import { Menu, Shield, School, AlertCircle, LogOut } from 'lucide-react';
 
@@ -22,6 +23,7 @@ function AppContent() {
 
   const [telaAtiva, setTelaAtiva] = useState<TelaAtiva>('dashboard');
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
+  const [abaRematricula, setAbaRematricula] = useState<'rem' | 'eg'>('rem');
 
   // Estados de Navegação Cruzada
   const [filtroStatusAlunos, setFiltroStatusAlunos] = useState<StatusAtendimento | 'todos'>('todos');
@@ -79,6 +81,7 @@ function AppContent() {
     oficios: 'Ofícios',
     importar: 'Importar Planilha',
     usuarios: 'Usuários',
+    rematricula: ehNucleo ? 'Rematrícula' : 'Rematrícula & Egressos',
   } as Record<TelaAtiva, string>;
 
   return (
@@ -86,7 +89,7 @@ function AppContent() {
       {/* Menu lateral: fixo no computador, gaveta no celular/tablet */}
       <Sidebar
         telaAtiva={telaEfetiva}
-        onNavegar={(tela) => { setTelaAtiva(tela); window.scrollTo({ top: 0 }); }}
+        onNavegar={(tela) => { if (tela === 'rematricula') setAbaRematricula('rem'); setTelaAtiva(tela); window.scrollTo({ top: 0 }); }}
         isOpen={sidebarMobileOpen}
         onClose={() => setSidebarMobileOpen(false)}
         onLogoClick={irParaInicio}
@@ -146,6 +149,8 @@ function AppContent() {
         {nomeModulo[telaEfetiva]}
       </div>
 
+      <AvisoEgressosDiario onAbrir={() => { setAbaRematricula('eg'); setTelaAtiva('rematricula'); window.scrollTo({ top: 0 }); }} />
+
       {syncErro && (
         <div role="alert" className="bg-red-50 border-b border-red-200 text-red-800 text-xs px-4 py-2 flex items-center justify-between gap-3">
           <span><strong>Atenção:</strong> {syncErro} Suas últimas alterações podem não ter sido salvas no banco de dados.</span>
@@ -198,6 +203,8 @@ function AppContent() {
           {telaEfetiva === 'importar' && <ImportarView />}
 
           {telaEfetiva === 'usuarios' && <UsuariosView />}
+
+          {telaEfetiva === 'rematricula' && <RematriculaView key={abaRematricula} abaInicial={abaRematricula} />}
         </div>
       </main>
 

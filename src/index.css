@@ -127,3 +127,41 @@ html, body { overflow-x: clip; }
 /* Ao tocar no gráfico não mostra borda preta (a borda continua para quem navega pelo teclado) */
 .recharts-wrapper:focus:not(:focus-visible), .recharts-surface:focus:not(:focus-visible) { outline: none; }
 #root { overflow-x: clip; }
+
+/* ------------------------------------------------------------------
+   "Bonito é conta" — pills e cartões com proporção calculada
+   1) Raio da pill = altura / 2 (nunca 999px)
+   2) O lado do texto ganha r × (1 − π/4) ≈ 0,2146 × r de espaço (a curva "come" o canto)
+   3) Ícone na ponta fica concêntrico: margem = (altura − ícone)/2 − padding
+   4) Cartão dentro de cartão: raio de dentro = raio de fora − espaço entre eles
+   ------------------------------------------------------------------ */
+.pill {
+  --h: 2rem; --icone: 0.875rem; --px: 0.75rem;
+  --comp: calc(var(--h) / 2 * 0.2146);
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  height: var(--h); border-radius: calc(var(--h) / 2);
+  padding-inline: calc(var(--px) + var(--comp));
+  white-space: nowrap; line-height: 1;
+}
+.pill-sm { --h: 1.625rem; --icone: 0.75rem; --px: 0.625rem; font-size: 0.75rem; }
+.pill-md { --h: 2.25rem; --icone: 0.875rem; --px: 0.875rem; font-size: 0.8125rem; }
+.pill-lg { --h: 2.75rem; --icone: 1rem; --px: 1rem; font-size: 0.875rem; }
+.pill > .pill-icone:first-child { width: var(--icone); height: var(--icone); flex: none;
+  margin-inline-start: calc((var(--h) - var(--icone)) / 2 - (var(--px) + var(--comp))); }
+.pill > .pill-icone:last-child { width: var(--icone); height: var(--icone); flex: none;
+  margin-inline-end: calc((var(--h) - var(--icone)) / 2 - (var(--px) + var(--comp))); }
+
+.cartao { --r: 1.25rem; --p: 1rem; border-radius: var(--r); padding: var(--p); }
+.cartao-interno { border-radius: calc(var(--r, 1.25rem) - var(--p, 1rem)); }
+.cartao .cartao { --r: calc(1.25rem - 0.5rem); }
+
+/* Listas de escolha iguais em todos os aparelhos (o Safari/iPhone desenha um fundo cinza próprio) */
+select:not([multiple]) {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 14px 14px;
+  padding-right: 2.25rem;
+}
