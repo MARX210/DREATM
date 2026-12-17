@@ -74,7 +74,7 @@ const TickQuebrado: React.FC<any> = ({ x, y, payload, width, visibleTicksCount }
   if (linhas.length > 3) visiveis[2] = visiveis[2].slice(0, Math.max(1, maxChars - 1)) + '…';
   return (
     <g transform={`translate(${x},${y + 4})`}>
-      <text textAnchor="middle" fill="#475569" fontSize={10}>
+      <text className="recharts-text" textAnchor="middle" fill="#475569" fontSize={10}>
         {visiveis.map((l, i) => <tspan key={i} x={0} dy={i === 0 ? 8 : 11}>{l.length > maxChars + 2 ? l.slice(0, maxChars) + '…' : l}</tspan>)}
       </text>
     </g>

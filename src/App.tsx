@@ -17,6 +17,7 @@ import { ModalImpressaoDocumento } from './components/ModalImpressaoDocumento';
 import { RematriculaView, AvisoEgressosDiario } from './components/RematriculaView';
 import { StatusAtendimento } from './types';
 import { Menu, Shield, School, AlertCircle, LogOut } from 'lucide-react';
+import SeletorTema from './components/SeletorTema';
 
 function AppContent() {
   const { ehNucleo, currentUser, minhaEscola, isAuthenticated, logout, carregando, syncErro, limparSyncErro } = useAppStore();
@@ -131,6 +132,7 @@ function AppContent() {
 
         <div className="flex items-center gap-2 min-w-0">
           <UserSwitcher />
+          <SeletorTema />
           <button
             id="btn-topo-logout"
             type="button"

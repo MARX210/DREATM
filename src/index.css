@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
-/* O sistema usa só o tema claro: as classes "dark:" só valeriam com a classe .dark (que não é usada).
-   Sem isso, aparelhos no tema escuro do Windows/celular deixavam selos e cartões com cores escuras e desbotadas. */
+/* O tema escuro do sistema é o "Azul noite" (src/tema-escuro.css, ligado pela classe .tema-escuro no <html>,
+   escolhido por cada pessoa no botão da barra superior). As classes "dark:" do Tailwind não são usadas:
+   sem esta linha, aparelhos no tema escuro do Windows/celular deixavam selos e cartões desbotados. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root { color-scheme: light; }

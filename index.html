@@ -11,6 +11,11 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      /* aplica o tema escolhido antes de desenhar a tela, para nao piscar branco */
+      try { var t = localStorage.getItem("aee_tema"); if (t === "escuro" || (t === "sistema" && matchMedia("(prefers-color-scheme: dark)").matches)) { document.documentElement.classList.add("tema-escuro"); document.querySelector('meta[name="theme-color"]').setAttribute("content", "#14202c"); } } catch (e) {}
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased font-sans">
     <div id="root"></div>

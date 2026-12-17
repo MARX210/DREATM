@@ -1,0 +1,204 @@
+/* GERADO por scripts/gerar-tema-escuro.mjs — não editar à mão. Tema "Azul noite". */
+html.tema-escuro{color-scheme:dark;background:hsl(208 34% 12%)}
+.tema-escuro body{background:hsl(208 34% 12%);color:#eef3f9}
+.tema-escuro .recharts-cartesian-grid line{stroke:hsl(208 30% 27%)}
+.tema-escuro .recharts-text,.tema-escuro .recharts-cartesian-axis-tick-value{fill:hsl(208 16% 68%)}
+.tema-escuro .recharts-legend-item-text{color:#d3dde9!important}
+.tema-escuro .recharts-default-tooltip{background:hsl(208 34% 18%)!important;border-color:hsl(208 30% 27%)!important;color:#eef3f9}
+.tema-escuro .recharts-tooltip-cursor{fill:color-mix(in srgb, #38bdf8 10%, transparent)}
+.tema-escuro input,.tema-escuro select,.tema-escuro textarea{color-scheme:dark}
+@media (max-width:1023px){.tema-escuro table.tabela-cartoes tr{background:hsl(208 34% 18%);border-color:hsl(208 30% 27%)!important;box-shadow:none}.tema-escuro table.tabela-cartoes td{border-bottom-color:hsl(208 30% 27%)!important}.tema-escuro table.tabela-cartoes td::before{color:hsl(208 16% 68%)}}
+.tema-escuro select:not([multiple]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+.tema-escuro .bg-amber-100{background-color:color-mix(in srgb, #fbbf24 18%, transparent)}
+.tema-escuro .bg-amber-50{background-color:color-mix(in srgb, #fbbf24 13%, transparent)}
+.tema-escuro .bg-amber-50\/20{background-color:color-mix(in srgb, #fbbf24 3%, transparent)}
+.tema-escuro .bg-amber-50\/30{background-color:color-mix(in srgb, #fbbf24 4%, transparent)}
+.tema-escuro .bg-amber-50\/40{background-color:color-mix(in srgb, #fbbf24 5%, transparent)}
+.tema-escuro .bg-amber-50\/50{background-color:color-mix(in srgb, #fbbf24 7%, transparent)}
+.tema-escuro .bg-amber-50\/60{background-color:color-mix(in srgb, #fbbf24 8%, transparent)}
+.tema-escuro .bg-blue-100{background-color:color-mix(in srgb, #60a5fa 18%, transparent)}
+.tema-escuro .bg-blue-50{background-color:color-mix(in srgb, #60a5fa 13%, transparent)}
+.tema-escuro .bg-blue-50\/40{background-color:color-mix(in srgb, #60a5fa 5%, transparent)}
+.tema-escuro .bg-emerald-100{background-color:color-mix(in srgb, #34d399 18%, transparent)}
+.tema-escuro .bg-emerald-50{background-color:color-mix(in srgb, #34d399 13%, transparent)}
+.tema-escuro .bg-emerald-50\/30{background-color:color-mix(in srgb, #34d399 4%, transparent)}
+.tema-escuro .bg-emerald-50\/40{background-color:color-mix(in srgb, #34d399 5%, transparent)}
+.tema-escuro .bg-emerald-50\/50{background-color:color-mix(in srgb, #34d399 7%, transparent)}
+.tema-escuro .bg-purple-100{background-color:color-mix(in srgb, #c084fc 18%, transparent)}
+.tema-escuro .bg-purple-50{background-color:color-mix(in srgb, #c084fc 13%, transparent)}
+.tema-escuro .bg-purple-50\/30{background-color:color-mix(in srgb, #c084fc 4%, transparent)}
+.tema-escuro .bg-purple-50\/40{background-color:color-mix(in srgb, #c084fc 5%, transparent)}
+.tema-escuro .bg-purple-50\/60{background-color:color-mix(in srgb, #c084fc 8%, transparent)}
+.tema-escuro .bg-red-100{background-color:color-mix(in srgb, #f87171 18%, transparent)}
+.tema-escuro .bg-red-50{background-color:color-mix(in srgb, #f87171 13%, transparent)}
+.tema-escuro .bg-red-50\/30{background-color:color-mix(in srgb, #f87171 4%, transparent)}
+.tema-escuro .bg-red-50\/50{background-color:color-mix(in srgb, #f87171 7%, transparent)}
+.tema-escuro .bg-red-50\/60{background-color:color-mix(in srgb, #f87171 8%, transparent)}
+.tema-escuro .bg-rose-100{background-color:color-mix(in srgb, #fb7185 18%, transparent)}
+.tema-escuro .bg-rose-50{background-color:color-mix(in srgb, #fb7185 13%, transparent)}
+.tema-escuro .bg-rose-50\/40{background-color:color-mix(in srgb, #fb7185 5%, transparent)}
+.tema-escuro .bg-sky-100{background-color:color-mix(in srgb, #38bdf8 18%, transparent)}
+.tema-escuro .bg-sky-50{background-color:color-mix(in srgb, #38bdf8 13%, transparent)}
+.tema-escuro .bg-sky-50\/30{background-color:color-mix(in srgb, #38bdf8 4%, transparent)}
+.tema-escuro .bg-sky-50\/40{background-color:color-mix(in srgb, #38bdf8 5%, transparent)}
+.tema-escuro .bg-sky-50\/60{background-color:color-mix(in srgb, #38bdf8 8%, transparent)}
+.tema-escuro .bg-sky-50\/70{background-color:color-mix(in srgb, #38bdf8 9%, transparent)}
+.tema-escuro .bg-sky-50\/80{background-color:color-mix(in srgb, #38bdf8 10%, transparent)}
+.tema-escuro .bg-slate-100{background-color:hsl(208 34% 12%)}
+.tema-escuro .bg-slate-200{background-color:hsl(208 32% 26%)}
+.tema-escuro .bg-slate-200\/70{background-color:color-mix(in srgb, hsl(208 32% 26%) 70%, transparent)}
+.tema-escuro .bg-slate-300{background-color:hsl(208 28% 34%)}
+.tema-escuro .bg-slate-50{background-color:hsl(208 34% 14%)}
+.tema-escuro .bg-slate-50\/50{background-color:color-mix(in srgb, hsl(208 34% 14%) 50%, transparent)}
+.tema-escuro .bg-slate-50\/60{background-color:color-mix(in srgb, hsl(208 34% 14%) 60%, transparent)}
+.tema-escuro .bg-slate-50\/70{background-color:color-mix(in srgb, hsl(208 34% 14%) 70%, transparent)}
+.tema-escuro .bg-slate-50\/80{background-color:color-mix(in srgb, hsl(208 34% 14%) 80%, transparent)}
+.tema-escuro .bg-slate-50\/90{background-color:color-mix(in srgb, hsl(208 34% 14%) 90%, transparent)}
+.tema-escuro .bg-violet-50{background-color:color-mix(in srgb, #a78bfa 13%, transparent)}
+.tema-escuro .bg-white{background-color:hsl(208 34% 18%)}
+.tema-escuro .bg-white\/95{background-color:color-mix(in srgb, hsl(208 34% 18%) 95%, transparent)}
+.tema-escuro .bg-yellow-50{background-color:color-mix(in srgb, #facc15 13%, transparent)}
+.tema-escuro .border-amber-200{border-color:color-mix(in srgb, #fbbf24 32%, transparent)}
+.tema-escuro .border-amber-300{border-color:color-mix(in srgb, #fbbf24 46%, transparent)}
+.tema-escuro .border-blue-100{border-color:color-mix(in srgb, #60a5fa 26%, transparent)}
+.tema-escuro .border-blue-200{border-color:color-mix(in srgb, #60a5fa 32%, transparent)}
+.tema-escuro .border-emerald-200{border-color:color-mix(in srgb, #34d399 32%, transparent)}
+.tema-escuro .border-emerald-300{border-color:color-mix(in srgb, #34d399 46%, transparent)}
+.tema-escuro .border-purple-200{border-color:color-mix(in srgb, #c084fc 32%, transparent)}
+.tema-escuro .border-red-200{border-color:color-mix(in srgb, #f87171 32%, transparent)}
+.tema-escuro .border-rose-200{border-color:color-mix(in srgb, #fb7185 32%, transparent)}
+.tema-escuro .border-sky-100{border-color:color-mix(in srgb, #38bdf8 26%, transparent)}
+.tema-escuro .border-sky-200{border-color:color-mix(in srgb, #38bdf8 32%, transparent)}
+.tema-escuro .border-sky-300{border-color:color-mix(in srgb, #38bdf8 46%, transparent)}
+.tema-escuro .border-slate-100{border-color:hsl(208 30% 27%)}
+.tema-escuro .border-slate-200{border-color:hsl(208 30% 27%)}
+.tema-escuro .border-slate-200\/70{border-color:hsl(208 30% 27%)}
+.tema-escuro .border-slate-300{border-color:hsl(208 28% 34%)}
+.tema-escuro .border-slate-50{border-color:hsl(208 30% 27%)}
+.tema-escuro .border-violet-200{border-color:color-mix(in srgb, #a78bfa 32%, transparent)}
+.tema-escuro .border-yellow-200{border-color:color-mix(in srgb, #facc15 32%, transparent)}
+.tema-escuro .divide-slate-100>:not(:last-child){border-color:hsl(208 30% 27%)}
+.tema-escuro .divide-slate-200>:not(:last-child){border-color:hsl(208 30% 27%)}
+.tema-escuro .placeholder-slate-500::placeholder{color:hsl(208 16% 68%)}
+.tema-escuro .placeholder-slate-600::placeholder{color:#bccada}
+.tema-escuro .text-amber-600{color:#fcd34d}
+.tema-escuro .text-amber-700{color:#fcd34d}
+.tema-escuro .text-amber-700\/80{color:#fcd34d}
+.tema-escuro .text-amber-800{color:#fcd34d}
+.tema-escuro .text-amber-900{color:#fcd34d}
+.tema-escuro .text-amber-900\/90{color:#fcd34d}
+.tema-escuro .text-amber-950{color:#fcd34d}
+.tema-escuro .text-black{color:#eef3f9}
+.tema-escuro .text-blue-600{color:#93c5fd}
+.tema-escuro .text-blue-700{color:#93c5fd}
+.tema-escuro .text-blue-800{color:#93c5fd}
+.tema-escuro .text-blue-950{color:#93c5fd}
+.tema-escuro .text-emerald-600{color:#6ee7b7}
+.tema-escuro .text-emerald-700{color:#6ee7b7}
+.tema-escuro .text-emerald-700\/80{color:#6ee7b7}
+.tema-escuro .text-emerald-800{color:#6ee7b7}
+.tema-escuro .text-emerald-900{color:#6ee7b7}
+.tema-escuro .text-emerald-950{color:#6ee7b7}
+.tema-escuro .text-purple-600{color:#d8b4fe}
+.tema-escuro .text-purple-700{color:#d8b4fe}
+.tema-escuro .text-purple-700\/80{color:#d8b4fe}
+.tema-escuro .text-purple-800{color:#d8b4fe}
+.tema-escuro .text-purple-900{color:#d8b4fe}
+.tema-escuro .text-purple-950{color:#d8b4fe}
+.tema-escuro .text-red-600{color:#fca5a5}
+.tema-escuro .text-red-700{color:#fca5a5}
+.tema-escuro .text-red-800{color:#fca5a5}
+.tema-escuro .text-red-900{color:#fca5a5}
+.tema-escuro .text-rose-500{color:#fb7185}
+.tema-escuro .text-rose-600{color:#fda4af}
+.tema-escuro .text-rose-700{color:#fda4af}
+.tema-escuro .text-rose-700\/80{color:#fda4af}
+.tema-escuro .text-rose-800{color:#fda4af}
+.tema-escuro .text-rose-900{color:#fda4af}
+.tema-escuro .text-sky-600{color:#7dd3fc}
+.tema-escuro .text-sky-700{color:#7dd3fc}
+.tema-escuro .text-sky-800{color:#7dd3fc}
+.tema-escuro .text-sky-900{color:#7dd3fc}
+.tema-escuro .text-sky-900\/90{color:#7dd3fc}
+.tema-escuro .text-sky-950{color:#7dd3fc}
+.tema-escuro .text-slate-500{color:hsl(208 16% 68%)}
+.tema-escuro .text-slate-600{color:#bccada}
+.tema-escuro .text-slate-700{color:#d3dde9}
+.tema-escuro .text-slate-800{color:#e3eaf3}
+.tema-escuro .text-slate-900{color:#eef3f9}
+.tema-escuro .text-slate-950{color:#f5f8fc}
+.tema-escuro .text-teal-600{color:#5eead4}
+.tema-escuro .text-violet-700{color:#c4b5fd}
+.tema-escuro .text-yellow-600{color:#fde047}
+.tema-escuro .text-yellow-800{color:#fde047}
+.tema-escuro .active\:bg-amber-100\/50:active{background-color:color-mix(in srgb, #fbbf24 9%, transparent)}
+.tema-escuro .active\:bg-emerald-100\/50:active{background-color:color-mix(in srgb, #34d399 9%, transparent)}
+.tema-escuro .active\:bg-purple-100\/50:active{background-color:color-mix(in srgb, #c084fc 9%, transparent)}
+.tema-escuro .active\:bg-rose-100\/50:active{background-color:color-mix(in srgb, #fb7185 9%, transparent)}
+.tema-escuro .active\:bg-sky-800:active{background-color:var(--color-sky-800)}
+.tema-escuro .active\:bg-slate-100:active{background-color:hsl(208 34% 12%)}
+.tema-escuro .active\:bg-slate-50:active{background-color:hsl(208 34% 14%)}
+.tema-escuro .disabled\:bg-slate-100:disabled{background-color:hsl(208 34% 12%)}
+.tema-escuro .disabled\:bg-slate-300:disabled{background-color:hsl(208 28% 34%)}
+.tema-escuro .disabled\:text-slate-500:disabled{color:hsl(208 16% 68%)}
+.tema-escuro .focus\:bg-white:focus{background-color:hsl(208 34% 18%)}
+.tema-escuro .focus\:border-sky-500:focus{border-color:var(--color-sky-500)}
+.tema-escuro .hover\:bg-amber-100:hover{background-color:color-mix(in srgb, #fbbf24 18%, transparent)}
+.tema-escuro .hover\:bg-amber-50:hover{background-color:color-mix(in srgb, #fbbf24 13%, transparent)}
+.tema-escuro .hover\:bg-amber-50\/50:hover{background-color:color-mix(in srgb, #fbbf24 7%, transparent)}
+.tema-escuro .hover\:bg-amber-700:hover{background-color:var(--color-amber-700)}
+.tema-escuro .hover\:bg-emerald-100:hover{background-color:color-mix(in srgb, #34d399 18%, transparent)}
+.tema-escuro .hover\:bg-emerald-400:hover{background-color:var(--color-emerald-400)}
+.tema-escuro .hover\:bg-emerald-50:hover{background-color:color-mix(in srgb, #34d399 13%, transparent)}
+.tema-escuro .hover\:bg-emerald-50\/50:hover{background-color:color-mix(in srgb, #34d399 7%, transparent)}
+.tema-escuro .hover\:bg-emerald-700:hover{background-color:var(--color-emerald-700)}
+.tema-escuro .hover\:bg-purple-50\/50:hover{background-color:color-mix(in srgb, #c084fc 7%, transparent)}
+.tema-escuro .hover\:bg-red-50:hover{background-color:color-mix(in srgb, #f87171 13%, transparent)}
+.tema-escuro .hover\:bg-red-50\/50:hover{background-color:color-mix(in srgb, #f87171 7%, transparent)}
+.tema-escuro .hover\:bg-red-700:hover{background-color:var(--color-red-700)}
+.tema-escuro .hover\:bg-rose-100:hover{background-color:color-mix(in srgb, #fb7185 18%, transparent)}
+.tema-escuro .hover\:bg-rose-700:hover{background-color:var(--color-rose-700)}
+.tema-escuro .hover\:bg-sky-100:hover{background-color:color-mix(in srgb, #38bdf8 18%, transparent)}
+.tema-escuro .hover\:bg-sky-400:hover{background-color:var(--color-sky-400)}
+.tema-escuro .hover\:bg-sky-50:hover{background-color:color-mix(in srgb, #38bdf8 13%, transparent)}
+.tema-escuro .hover\:bg-sky-500:hover{background-color:var(--color-sky-500)}
+.tema-escuro .hover\:bg-sky-600:hover{background-color:var(--color-sky-600)}
+.tema-escuro .hover\:bg-sky-700:hover{background-color:var(--color-sky-700)}
+.tema-escuro .hover\:bg-sky-800:hover{background-color:var(--color-sky-800)}
+.tema-escuro .hover\:bg-sky-900:hover{background-color:var(--color-sky-900)}
+.tema-escuro .hover\:bg-slate-100:hover{background-color:hsl(208 34% 12%)}
+.tema-escuro .hover\:bg-slate-100\/80:hover{background-color:color-mix(in srgb, hsl(208 34% 12%) 80%, transparent)}
+.tema-escuro .hover\:bg-slate-200:hover{background-color:hsl(208 32% 26%)}
+.tema-escuro .hover\:bg-slate-200\/80:hover{background-color:color-mix(in srgb, hsl(208 32% 26%) 80%, transparent)}
+.tema-escuro .hover\:bg-slate-50:hover{background-color:hsl(208 34% 14%)}
+.tema-escuro .hover\:bg-slate-50\/50:hover{background-color:color-mix(in srgb, hsl(208 34% 14%) 50%, transparent)}
+.tema-escuro .hover\:bg-slate-50\/70:hover{background-color:color-mix(in srgb, hsl(208 34% 14%) 70%, transparent)}
+.tema-escuro .hover\:bg-slate-50\/80:hover{background-color:color-mix(in srgb, hsl(208 34% 14%) 80%, transparent)}
+.tema-escuro .hover\:bg-slate-600:hover{background-color:var(--color-slate-600)}
+.tema-escuro .hover\:bg-slate-700:hover{background-color:var(--color-slate-700)}
+.tema-escuro .hover\:bg-slate-800:hover{background-color:var(--color-slate-800)}
+.tema-escuro .hover\:bg-white\/80:hover{background-color:color-mix(in srgb, hsl(208 34% 18%) 80%, transparent)}
+.tema-escuro .hover\:bg-yellow-50\/50:hover{background-color:color-mix(in srgb, #facc15 7%, transparent)}
+.tema-escuro .hover\:border-amber-300:hover{border-color:color-mix(in srgb, #fbbf24 46%, transparent)}
+.tema-escuro .hover\:border-emerald-300:hover{border-color:color-mix(in srgb, #34d399 46%, transparent)}
+.tema-escuro .hover\:border-purple-300:hover{border-color:color-mix(in srgb, #c084fc 46%, transparent)}
+.tema-escuro .hover\:border-red-200:hover{border-color:color-mix(in srgb, #f87171 32%, transparent)}
+.tema-escuro .hover\:border-rose-300:hover{border-color:color-mix(in srgb, #fb7185 46%, transparent)}
+.tema-escuro .hover\:border-slate-300:hover{border-color:hsl(208 28% 34%)}
+.tema-escuro .hover\:text-emerald-600:hover{color:#6ee7b7}
+.tema-escuro .hover\:text-emerald-900:hover{color:#6ee7b7}
+.tema-escuro .hover\:text-purple-600:hover{color:#d8b4fe}
+.tema-escuro .hover\:text-red-600:hover{color:#fca5a5}
+.tema-escuro .hover\:text-red-700:hover{color:#fca5a5}
+.tema-escuro .hover\:text-sky-300:hover{color:var(--color-sky-300)}
+.tema-escuro .hover\:text-sky-600:hover{color:#7dd3fc}
+.tema-escuro .hover\:text-sky-700:hover{color:#7dd3fc}
+.tema-escuro .hover\:text-sky-800:hover{color:#7dd3fc}
+.tema-escuro .hover\:text-sky-900:hover{color:#7dd3fc}
+.tema-escuro .hover\:text-slate-200:hover{color:var(--color-slate-200)}
+.tema-escuro .hover\:text-slate-600:hover{color:#bccada}
+.tema-escuro .hover\:text-slate-700:hover{color:#d3dde9}
+.tema-escuro .hover\:text-slate-800:hover{color:#e3eaf3}
+.tema-escuro .hover\:text-slate-900:hover{color:#eef3f9}
+.tema-escuro .hover\:text-white:hover{color:var(--color-white)}
+@media (min-width:40rem){.tema-escuro .sm\:bg-slate-50{background-color:hsl(208 34% 14%)}}
